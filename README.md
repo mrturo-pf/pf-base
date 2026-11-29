@@ -68,7 +68,7 @@ python3 scripts/update-workspace.py
                ├── PostgreSQL (schema/migrations in pf-db)
 pf-svc-income ─┘
 
-GCP API Gateway (`pf-backend-gateway-poc-88uq0qjn.uc.gateway.dev`)
+GCP API Gateway (`pf-svc-88uq0qjn.uc.gateway.dev`)
   └─> pf-svc-gateway-proxy ──> pf-svc-reference / pf-svc-income
 
 All external and service-to-service requests to `pf-svc-*` pass through
