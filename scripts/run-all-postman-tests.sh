@@ -74,9 +74,8 @@ load_runtime_keys() {
     # shellcheck disable=SC1090
     . "$RUNTIME_KEYS_FILE"
     set +a
-    PF_SVC_REFERENCE_API_KEY="${PF_SVC_REFERENCE_API_KEY:-${LOCAL_PF_SVC_REFERENCE_API_KEY:-}}"
-    PF_SVC_INCOME_API_KEY="${PF_SVC_INCOME_API_KEY:-${LOCAL_PF_SVC_INCOME_API_KEY:-}}"
-    export PF_SVC_REFERENCE_API_KEY PF_SVC_INCOME_API_KEY
+    PF_SVC_API_KEY="${PF_SVC_API_KEY:-}"
+    export PF_SVC_API_KEY
     printf 'Loaded local API keys from %s\n' "$RUNTIME_KEYS_FILE"
   fi
   # The running local services read their ignored .env files. Prefer those
@@ -84,12 +83,12 @@ load_runtime_keys() {
   local rates_env="$ROOT_DIR/modules/pf-svc-reference/.env"
   local income_env="$ROOT_DIR/modules/pf-svc-income/.env"
   if [ -f "$rates_env" ]; then
-    PF_SVC_REFERENCE_API_KEY="$(sed -n 's/^PF_SVC_REFERENCE_API_KEY=//p' "$rates_env" | head -n 1)"
+    PF_SVC_API_KEY="$(sed -n 's/^PF_SVC_API_KEY=//p' "$rates_env" | head -n 1)"
   fi
-  if [ -f "$income_env" ]; then
-    PF_SVC_INCOME_API_KEY="$(sed -n 's/^PF_SVC_INCOME_API_KEY=//p' "$income_env" | head -n 1)"
+  if [ -z "${PF_SVC_API_KEY:-}" ] && [ -f "$income_env" ]; then
+    PF_SVC_API_KEY="$(sed -n 's/^PF_SVC_API_KEY=//p' "$income_env" | head -n 1)"
   fi
-  export PF_SVC_REFERENCE_API_KEY PF_SVC_INCOME_API_KEY
+  export PF_SVC_API_KEY
 }
 
 ensure_newman() {
@@ -144,8 +143,7 @@ ensure_newman
 [ -x "$SERVICES_SCRIPT" ] || { printf 'ERROR: not executable: %s\n' "$SERVICES_SCRIPT" >&2; exit 2; }
 [ -d "$POSTMAN_DIR" ] || { printf 'ERROR: missing postman checkout: %s\n' "$POSTMAN_DIR" >&2; exit 2; }
 
-: "${PF_SVC_REFERENCE_API_KEY:?Set PF_SVC_REFERENCE_API_KEY to the local pf-svc-reference API key}"
-: "${PF_SVC_INCOME_API_KEY:?Set PF_SVC_INCOME_API_KEY to the local pf-svc-income API key}"
+: "${PF_SVC_API_KEY:?Set PF_SVC_API_KEY to the local PF services API key}"
 
 mkdir -p "$REPORT_DIR"
 
@@ -191,12 +189,12 @@ fi
 
 run_step "Prepare dynamic pf-svc-income fixtures" \
   python3 "$ROOT_DIR/scripts/local/prepare-pf-svc-income-fixtures.py" \
-    --api-key "$PF_SVC_INCOME_API_KEY" \
+    --api-key "$PF_SVC_API_KEY" \
     --output "$FIXTURES"
 
 # Materialize secrets and file paths only under /tmp. Committed Postman JSON is
 # never modified and never receives API-key values.
-python3 - "$POSTMAN_DIR/pf-ecosystem.postman_environment.local.json" "$ENVIRONMENT" "$COLLECTION" "$FULL_COLLECTION" "$PDF_FIXTURE" "$XLSX_FIXTURE" "$FIXTURES" "$PF_SVC_REFERENCE_API_KEY" "$PF_SVC_INCOME_API_KEY" <<'PY'
+python3 - "$POSTMAN_DIR/pf-ecosystem.postman_environment.local.json" "$ENVIRONMENT" "$COLLECTION" "$FULL_COLLECTION" "$PDF_FIXTURE" "$XLSX_FIXTURE" "$FIXTURES" "$PF_SVC_API_KEY" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -204,15 +202,11 @@ from pathlib import Path
 (source_env, output_env, source_collection, output_collection, pdf, xlsx, fixtures_file) = map(
     Path, sys.argv[1:8]
 )
-rates_secret = sys.argv[8]
-income_secret = sys.argv[9]
+api_secret = sys.argv[8]
 fixtures = json.loads(fixtures_file.read_text(encoding="utf-8"))
 
 environment = json.loads(source_env.read_text(encoding="utf-8"))
-secrets = {
-    "pf-svc-reference-api-key": rates_secret,
-    "pf-svc-income-api-key": income_secret,
-}
+secrets = {"pf-svc-api-key": api_secret}
 for variable in environment["values"]:
     if variable["key"] in secrets:
         variable["value"] = secrets[variable["key"]]
@@ -356,7 +350,6 @@ if [ "$rates_openapi_status" -eq 0 ] && [ "$income_openapi_status" -eq 0 ]; then
 fi
 
 run_step "Check expected local error contracts" \
-  env PF_SVC_REFERENCE_API_KEY="$PF_SVC_REFERENCE_API_KEY" PF_SVC_INCOME_API_KEY="$PF_SVC_INCOME_API_KEY" \
   python3 "$POSTMAN_DIR/scripts/check-local-error-contracts.py"
 
 run_step "Run read-only Newman smoke subset" \
@@ -387,12 +380,13 @@ run_step "Run synthetic PDF/XLSX validation contracts" \
 
 run_step "Run dynamic pf-svc-income mutation lifecycle" \
   python3 "$ROOT_DIR/scripts/local/run-pf-svc-income-mutations.py" \
-    --api-key "$PF_SVC_INCOME_API_KEY"
+    --api-key "$PF_SVC_API_KEY"
 
 run_step "Run synthetic mutating integration workflow" \
-  env PF_SVC_INCOME_API_KEY="$PF_SVC_INCOME_API_KEY" \
+  env PF_SVC_API_KEY="$PF_SVC_API_KEY" \
   python3 "$POSTMAN_DIR/scripts/run-postman-integration.py" \
-    --base-url http://localhost:8000
+    --base-url http://localhost:8000 \
+    --api-key-env PF_SVC_API_KEY
 
 if [ "$OVERALL_STATUS" -eq 0 ]; then
   printf '\nPF local Postman validation finished successfully. Reports: %s\n' "$REPORT_DIR"
