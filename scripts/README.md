@@ -21,9 +21,7 @@ Newman collection (including mutations), payroll file contracts, and the synthet
 mutating integration workflow. The external `pf-sheets` folder is excluded because
 it has no local service. It resets the local database and stops services on exit.
 
-The script is intentionally LOCAL-only. It loads the local keys automatically from
-`secrets/pf-runtime-api-keys.env` using `LOCAL_PF_SVC_REFERENCE_API_KEY` and
-`LOCAL_PF_SVC_INCOME_API_KEY`. Explicit `PF_SVC_REFERENCE_API_KEY` and `PF_SVC_INCOME_API_KEY`
+The script is intentionally LOCAL-only. Explicit `PF_SVC_API_KEY`
 environment variables take precedence when provided:
 
 ```bash
