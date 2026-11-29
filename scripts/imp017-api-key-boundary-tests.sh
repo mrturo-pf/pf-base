@@ -8,7 +8,7 @@
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-coreassistant-474022}"
-GATEWAY_HOST="${GATEWAY_HOST:-pf-backend-gateway-poc-88uq0qjn.uc.gateway.dev}"
+GATEWAY_HOST="${GATEWAY_HOST:-pf-svc-88uq0qjn.uc.gateway.dev}"
 MANAGED_SERVICE="${MANAGED_SERVICE:-pf-backend-gateway-22kzlirwl1h1g.apigateway.coreassistant-474022.cloud.goog}"
 BUSINESS_PATH="${BUSINESS_PATH:-/income/payroll/contracts}"
 WORK_DIR="$(mktemp -d)"
