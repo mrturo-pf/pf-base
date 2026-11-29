@@ -80,10 +80,10 @@ load_runtime_keys() {
   fi
   # The running local services read their ignored .env files. Prefer those
   # values when present so the test client cannot drift from the service.
-  local rates_env="$ROOT_DIR/modules/pf-svc-reference/.env"
+  local reference_env="$ROOT_DIR/modules/pf-svc-reference/.env"
   local income_env="$ROOT_DIR/modules/pf-svc-income/.env"
-  if [ -f "$rates_env" ]; then
-    PF_SVC_API_KEY="$(sed -n 's/^PF_SVC_API_KEY=//p' "$rates_env" | head -n 1)"
+  if [ -f "$reference_env" ]; then
+    PF_SVC_API_KEY="$(sed -n 's/^PF_SVC_API_KEY=//p' "$reference_env" | head -n 1)"
   fi
   if [ -z "${PF_SVC_API_KEY:-}" ] && [ -f "$income_env" ]; then
     PF_SVC_API_KEY="$(sed -n 's/^PF_SVC_API_KEY=//p' "$income_env" | head -n 1)"
@@ -335,13 +335,13 @@ run_step "Generate synthetic XLSX" \
   "$PYTHON_BIN" "$POSTMAN_DIR/scripts/generate-synthetic-payroll-xlsx.py" --output "$XLSX_FIXTURE"
 
 curl -fsS http://localhost:8001/openapi.json >"$TEMP_DIR/pf-svc-reference-openapi.json"
-rates_openapi_status=$?
-pass_or_fail "Fetch pf-svc-reference OpenAPI" "$rates_openapi_status"
+reference_openapi_status=$?
+pass_or_fail "Fetch pf-svc-reference OpenAPI" "$reference_openapi_status"
 curl -fsS http://localhost:8000/openapi.json >"$TEMP_DIR/pf-svc-income-openapi.json"
 income_openapi_status=$?
 pass_or_fail "Fetch pf-svc-income OpenAPI" "$income_openapi_status"
 
-if [ "$rates_openapi_status" -eq 0 ] && [ "$income_openapi_status" -eq 0 ]; then
+if [ "$reference_openapi_status" -eq 0 ] && [ "$income_openapi_status" -eq 0 ]; then
   run_step "Check OpenAPI/Postman coverage" \
     python3 "$POSTMAN_DIR/scripts/check-api-coverage.py" \
       --collection "$COLLECTION" \

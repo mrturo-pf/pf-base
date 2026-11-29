@@ -27,18 +27,18 @@ PF_SVC_INCOME_DIR="$ROOT_DIR/modules/pf-svc-income"
 LOG_DIR="$ROOT_DIR/scripts/local/logs"
 mkdir -p "$LOG_DIR"
 
-RATES_PORT=8001
-SVC_INCOME_PORT=8000
-RATES_MODULE="rates.interfaces.api.main:app"
-SVC_INCOME_MODULE="payroll.interfaces.api.main:app"
+PF_SVC_REFERENCE_PORT=8001
+PF_SVC_INCOME_PORT=8000
+PF_SVC_REFERENCE_MODULE="rates.interfaces.api.main:app"
+PF_SVC_INCOME_MODULE="payroll.interfaces.api.main:app"
 DB_HOST="localhost"
 DB_PORT=5432
 
 # Tracks the outcome of each start-time check, printed in the final summary.
 # (plain vars, not an associative array — macOS ships bash 3.2, no declare -A)
 STATUS_DB=""
-STATUS_RATES=""
-STATUS_SVC_INCOME=""
+STATUS_PF_SVC_REFERENCE=""
+STATUS_PF_SVC_INCOME=""
 
 # ----------------------------------------------------------------------------
 # Helpers
@@ -213,24 +213,24 @@ print_summary() {
   section "Summary"
   local overall=0
   printf '  %-12s %s\n' "pf-db" "${STATUS_DB:-UNKNOWN}"
-  printf '  %-12s %s\n' "pf-svc-reference" "${STATUS_RATES:-UNKNOWN}"
-  printf '  %-12s %s\n' "pf-svc-income" "${STATUS_SVC_INCOME:-UNKNOWN}"
-  [ "$STATUS_DB" = "OK" ] && [ "$STATUS_RATES" = "OK" ] && [ "$STATUS_SVC_INCOME" = "OK" ] || overall=1
+  printf '  %-12s %s\n' "pf-svc-reference" "${STATUS_PF_SVC_REFERENCE:-UNKNOWN}"
+  printf '  %-12s %s\n' "pf-svc-income" "${STATUS_PF_SVC_INCOME:-UNKNOWN}"
+  [ "$STATUS_DB" = "OK" ] && [ "$STATUS_PF_SVC_REFERENCE" = "OK" ] && [ "$STATUS_PF_SVC_INCOME" = "OK" ] || overall=1
   return "$overall"
 }
 
 cmd_start() {
   start_db
-  start_uvicorn "pf-svc-reference" "$PF_SVC_REFERENCE_DIR" "$RATES_MODULE" "$RATES_PORT" STATUS_RATES
-  start_uvicorn "pf-svc-income" "$PF_SVC_INCOME_DIR" "$SVC_INCOME_MODULE" "$SVC_INCOME_PORT" STATUS_SVC_INCOME
+  start_uvicorn "pf-svc-reference" "$PF_SVC_REFERENCE_DIR" "$PF_SVC_REFERENCE_MODULE" "$PF_SVC_REFERENCE_PORT" STATUS_PF_SVC_REFERENCE
+  start_uvicorn "pf-svc-income" "$PF_SVC_INCOME_DIR" "$PF_SVC_INCOME_MODULE" "$PF_SVC_INCOME_PORT" STATUS_PF_SVC_INCOME
   echo ""
   echo "Tail logs with: tail -f $LOG_DIR/*.log"
   print_summary
 }
 
 cmd_stop() {
-  stop_uvicorn "pf-svc-income" "$SVC_INCOME_MODULE" STATUS_SVC_INCOME
-  stop_uvicorn "pf-svc-reference" "$RATES_MODULE" STATUS_RATES
+  stop_uvicorn "pf-svc-income" "$PF_SVC_INCOME_MODULE" STATUS_PF_SVC_INCOME
+  stop_uvicorn "pf-svc-reference" "$PF_SVC_REFERENCE_MODULE" STATUS_PF_SVC_REFERENCE
   stop_db STATUS_DB
   echo ""
   print_summary
