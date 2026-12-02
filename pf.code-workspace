@@ -33,6 +33,10 @@
       "path": "modules/pf-svc-reference"
     },
     {
+      "name": "pf-svc-user",
+      "path": "modules/pf-svc-user"
+    },
+    {
       "name": "postman",
       "path": "postman"
     }

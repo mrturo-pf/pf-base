@@ -32,7 +32,7 @@ into its per-app detail diagram. Two things bridge that gap instead:
 
 ## Two levels of detail, two kinds of diagram
 
-The ecosystem diagram (`base.json`) answers *"how do the 5 subprojects relate?"* and
+The ecosystem diagram (`base.json`) answers *"how do the currently deployed subprojects relate?"* and
 deliberately stays shallow — that's the right level for a system-context view. Archify
 doesn't run any app or introspect live code to add more detail automatically; every extra
 bit of detail has to be authored by hand, and cramming five services' internal layers
@@ -68,9 +68,11 @@ simpler and still verified), and run `./generate.sh <name>`.
 ## What's on the ecosystem diagram (`base.json`)
 
 - **Components:** GCP API Gateway and `pf-svc-gateway-proxy` as the public ingress boundary;
-  `pf-svc-income` and `pf-svc-reference` (FastAPI services), `pf-db` (Alembic migrations),
-  the shared `PostgreSQL` instance, `pf-svc-common` (shared Make targets), and `pf-sheets`
-  (Apps Script macro) with its external dependency `Google Sheets/Drive`.
+  `pf-svc-income` and `pf-svc-reference` (deployed FastAPI services), `pf-db` (Alembic
+  migrations), the shared `PostgreSQL` instance, `pf-svc-common` (shared Make targets), and
+  `pf-sheets` (Apps Script macro) with its external dependency `Google Sheets/Drive`.
+  `pf-svc-user` is scaffolded in `modules/` but is intentionally omitted until its persistent
+  adapter and private proxy contract are implemented.
 - **Connections:** API Gateway → `pf-svc-gateway-proxy` over public HTTPS; the proxy routes
   every external and service-to-service income/reference request to the services using
   workload identity; `pf-svc-income` reaches `pf-svc-reference` through the proxy (never

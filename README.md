@@ -1,8 +1,8 @@
 # pf — Personal Finance Ecosystem (Chile)
 
 Folder-monorepo containing the microservices and utilities of the PF ecosystem: Chilean
-payroll/tax calculation and financial reference data (exchange rates, economic indices,
-income tax brackets).
+payroll/tax calculation, financial reference data (exchange rates, economic indices, income
+tax brackets), and the multi-user identity/workspace service.
 
 > This README is a lightweight index. Each subproject has its own `README.md` (quick
 > start + docs) and `AGENTS.md` (architecture, style, design principles) — read those,
@@ -27,7 +27,8 @@ according to each repository's settings.
 | [`pf-db`](modules/pf-db/README.md) | Single source of truth for the PostgreSQL schema (DDL + Alembic migrations + seeds). No application code. | [README](modules/pf-db/README.md) · [AGENTS](modules/pf-db/AGENTS.md) |
 | [`pf-svc-reference`](modules/pf-svc-reference/README.md) | FastAPI microservice for financial reference data: exchange rates (USD/EUR), indices (UF/UTM/CPI), income tax brackets. | [README](modules/pf-svc-reference/README.md) · [AGENTS](modules/pf-svc-reference/AGENTS.md) |
 | [`pf-svc-income`](modules/pf-svc-income/README.md) | FastAPI microservice for Chilean payroll: payslip import, AFP/health/unemployment insurance/tax computation, PDF reports, and dashboard. | [README](modules/pf-svc-income/README.md) · [AGENTS](modules/pf-svc-income/AGENTS.md) |
-| [`pf-svc-gateway-proxy`](modules/pf-svc-gateway-proxy/README.md) | Scale-to-zero FastAPI routing facade behind the GCP API Gateway for `pf-svc-reference` and `pf-svc-income`. | [README](modules/pf-svc-gateway-proxy/README.md) · [AGENTS](modules/pf-svc-gateway-proxy/AGENTS.md) |
+| [`pf-svc-gateway-proxy`](modules/pf-svc-gateway-proxy/README.md) | Scale-to-zero FastAPI routing facade behind the GCP API Gateway for PF backends, including user-context propagation. | [README](modules/pf-svc-gateway-proxy/README.md) · [AGENTS](modules/pf-svc-gateway-proxy/AGENTS.md) |
+| [`pf-svc-user`](modules/pf-svc-user/README.md) | FastAPI service for PF-local users, workspaces, memberships, invitations, and identity-action orchestration. | [README](modules/pf-svc-user/README.md) · [AGENTS](modules/pf-svc-user/AGENTS.md) |
 | [`pf-svc-common`](modules/pf-svc-common/README.md) | Shared infrastructure (Make targets, scripts) consumed by `pf-svc-reference` and `pf-svc-income`. **Not** used by `pf-db`. | [README](modules/pf-svc-common/README.md) |
 | [`pf-sheets`](modules/pf-sheets/README.md) | Google Apps Script (bound to a Sheet) that syncs `pf-svc-reference` exchange rates into a spreadsheet. Versioned in Git, deployed via `clasp`. | [README](modules/pf-sheets/README.md) · [AGENTS](modules/pf-sheets/AGENTS.md) |
 
@@ -35,7 +36,8 @@ according to each repository's settings.
 
 This root directory is itself a git repo (`pf-base`) that tracks only ecosystem-level
 files — this `README.md`, `AGENTS.md`, `docs/`, and `architecture/`. Each subproject folder
-(`pf-db`, `pf-svc-reference`, `pf-svc-income`, `pf-svc-common`, `pf-sheets`) lives under `modules/` and
+(`pf-db`, `pf-svc-reference`, `pf-svc-income`, `pf-svc-gateway-proxy`, `pf-svc-user`,
+`pf-svc-common`, `pf-sheets`) lives under `modules/` and
 is a **separate, independent git repo**
 with its own remote and commit history; root's `.gitignore` excludes the module
 checkouts and the generated local [`modules/INDEX.json`](modules/INDEX.json).
@@ -65,11 +67,11 @@ python3 scripts/update-workspace.py
 
 ```
     pf-svc-reference ──┐
-               ├── PostgreSQL (schema/migrations in pf-db)
-pf-svc-income ─┘
+    pf-svc-income ────┼── PostgreSQL (schema/migrations in pf-db)
+    pf-svc-user ──────┘
 
 GCP API Gateway (`pf-svc-88uq0qjn.uc.gateway.dev`)
-  └─> pf-svc-gateway-proxy ──> pf-svc-reference / pf-svc-income
+  └─> pf-svc-gateway-proxy ──> pf-svc-reference / pf-svc-income / pf-svc-user
 
 All external and service-to-service requests to `pf-svc-*` pass through
 `pf-svc-gateway-proxy`; services never call each other through direct Cloud Run URLs.
@@ -79,8 +81,9 @@ pf-svc-reference, pf-svc-income ──> share Makefiles/scripts from pf-svc-comm
 pf-sheets ──> HTTP: triggers pf-svc-reference export ──> Google Sheets/Drive (Apps Script APIs)
 ```
 
-- `pf-db` owns the schema; `pf-svc-reference` and `pf-svc-income` each keep their own ORM
-  models/repositories but connect to the same Postgres instance.
+- `pf-db` owns the schema; `pf-svc-reference`, `pf-svc-income`, and `pf-svc-user` each keep
+  their own persistence adapters but connect to the same Postgres instance. `pf-svc-user` owns
+  behavior over the `USR_` tables.
 - `pf-svc-income` consumes `pf-svc-reference` over HTTP through `pf-svc-gateway-proxy` for exchange rates and tax brackets.
 - `pf-svc-common` provides reusable `make install/test/lint/check/...` targets for FastAPI services.
 - `pf-sheets` is a Google Apps Script macro: it triggers a `pf-svc-reference` export over HTTP,
@@ -91,8 +94,10 @@ pf-sheets ──> HTTP: triggers pf-svc-reference export ──> Google Sheets/D
 [`architecture/index.html`](architecture/index.html) links to all of them; start there.
 [`architecture/base.html`](architecture/base.html) is the self-contained, interactive
 ecosystem diagram (generated with [Archify](https://github.com/tt-a1i/archify)) of how the
-five subprojects fit together at runtime: the two FastAPI services, the shared PostgreSQL
-instance, the schema owner, the shared build tooling, and the Apps Script integration. Open
+the deployed subprojects fit together at runtime: the FastAPI services, the shared PostgreSQL
+instance, the schema owner, the shared build tooling, and the Apps Script integration. The
+initial `pf-svc-user` repository is scaffolded but is not included in the deployed topology
+until its persistence and private proxy contract are implemented. Open
 it in a browser for pan/zoom, theme toggle, and relationship tracing — it's the visual
 companion to the "How they relate" section above, not a replacement for the per-subproject
 docs. Each subproject also has its own detailed diagram (internal layers for
@@ -126,7 +131,8 @@ synchronizes the collection and environments to the Postman workspace.
 1. Bring up the database: follow the quick start in [`pf-db`](modules/pf-db/docs/getting-started.md).
 2. Bring up `pf-svc-reference`: [`pf-svc-reference/docs/getting-started.md`](modules/pf-svc-reference/docs/getting-started.md).
 3. Bring up `pf-svc-income`: [`pf-svc-income/docs/getting-started.md`](modules/pf-svc-income/docs/getting-started.md).
-4. Set up `pf-sheets`: [`pf-sheets/docs/getting-started.md`](modules/pf-sheets/docs/getting-started.md).
+4. Run the initial `pf-svc-user` contract slice: [`pf-svc-user/README.md`](modules/pf-svc-user/README.md).
+5. Set up `pf-sheets`: [`pf-sheets/docs/getting-started.md`](modules/pf-sheets/docs/getting-started.md).
 
 ## Scripts
 

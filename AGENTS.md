@@ -45,6 +45,7 @@ change and prevents the root from becoming a duplicate implementation manual.
 | [`pf-svc-reference`](modules/pf-svc-reference) | Financial reference data and HTTP API | [`modules/pf-svc-reference/AGENTS.md`](modules/pf-svc-reference/AGENTS.md) |
 | [`pf-svc-income`](modules/pf-svc-income) | Payroll, tax, and employer domain plus HTTP API | [`modules/pf-svc-income/AGENTS.md`](modules/pf-svc-income/AGENTS.md) |
 | [`pf-svc-gateway-proxy`](modules/pf-svc-gateway-proxy) | Scale-to-zero routing facade for API Gateway to PF backends | [`modules/pf-svc-gateway-proxy/AGENTS.md`](modules/pf-svc-gateway-proxy/AGENTS.md) |
+| [`pf-svc-user`](modules/pf-svc-user) | PF-local user, workspace, membership, invitation, and identity-action service | [`modules/pf-svc-user/AGENTS.md`](modules/pf-svc-user/AGENTS.md) |
 | [`pf-sheets`](modules/pf-sheets) | Google Apps Script, Sheets integration, and Web App | [`modules/pf-sheets/AGENTS.md`](modules/pf-sheets/AGENTS.md) |
 | `pf-svc-common` | Shared infrastructure and Make targets | [`modules/pf-svc-common/README.md`](modules/pf-svc-common/README.md) · [`modules/pf-svc-common/AGENTS.md`](modules/pf-svc-common/AGENTS.md) |
 
@@ -97,6 +98,7 @@ python3 scripts/update-workspace.py
 | PostgreSQL schema, DDL, migrations, and schema seeds | `pf-db` | `pf-svc-reference`, `pf-svc-income` |
 | Financial reference-data domain and service behavior | `pf-svc-reference` | `pf-svc-income`, `pf-sheets` |
 | Payroll and tax domain and service behavior | `pf-svc-income` | ecosystem clients |
+| User identity, workspace, membership, invitation, and identity-action behavior | `pf-svc-user` | `pf-svc-gateway-proxy`, ecosystem clients |
 | Spreadsheet synchronization and Apps Script Web App | `pf-sheets` | Google Sheets and service clients |
 | Shared development/build infrastructure | `pf-svc-common` | ecosystem repositories |
 
@@ -141,8 +143,9 @@ reviewed migration in `pf-db`.
 3. Update the shared Postman collection and environments when applicable.
 4. Update all known consumers and validate the complete workflow.
 
-The ecosystem's HTTP surface includes FastAPI endpoints from `pf-svc-reference` and
-`pf-svc-income`, and Google Apps Script Web App endpoints from `pf-sheets`. These are
+The ecosystem's HTTP surface includes FastAPI endpoints from `pf-svc-reference`,
+`pf-svc-income`, and `pf-svc-user`, and Google Apps Script Web App endpoints from `pf-sheets`.
+These are
 HTTP contracts, but they do not share the same runtime, framework, or deployment
 model.
 
