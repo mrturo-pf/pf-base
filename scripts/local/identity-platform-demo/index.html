@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PF Identity Platform local demo</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #111827; color: #f3f4f6; }
+    main { max-width: 960px; margin: 0 auto; padding: 2rem; }
+    button { border: 0; border-radius: .5rem; padding: .7rem 1rem; cursor: pointer; }
+    .primary { background: #22c55e; color: #052e16; font-weight: 700; }
+    .secondary { background: #374151; color: #f3f4f6; }
+    .card { background: #1f2937; border: 1px solid #374151; border-radius: .75rem; padding: 1rem; margin-top: 1rem; }
+    .warning { border-color: #f59e0b; color: #fde68a; }
+    .error { color: #fca5a5; white-space: pre-wrap; }
+    dl { display: grid; grid-template-columns: minmax(10rem, 15rem) 1fr; gap: .5rem 1rem; }
+    dt { color: #9ca3af; }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    textarea { box-sizing: border-box; width: 100%; min-height: 11rem; background: #030712; color: #d1d5db; border: 1px solid #4b5563; border-radius: .5rem; padding: .75rem; }
+    code { color: #86efac; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>PF Identity Platform local demo</h1>
+    <p>Local-only Google Sign-In harness for IMP-022. It does not persist tokens or send them anywhere.</p>
+
+    <section class="card warning">
+      <strong>Security:</strong> the ID token below is sensitive and short-lived. Never commit it,
+      paste it into chat, or store it in Postman. Use the copy button only for a local one-off test.
+    </section>
+
+    <section class="card">
+      <button id="sign-in" class="primary" type="button">Sign in with Google</button>
+      <button id="sign-out" class="secondary" type="button" hidden>Sign out</button>
+      <p id="status">Loading Firebase configuration…</p>
+      <p id="error" class="error" role="alert"></p>
+    </section>
+
+    <section id="claims-card" class="card" hidden>
+      <h2>Verified identity claims</h2>
+      <dl id="claims"></dl>
+      <p><button id="refresh-token" class="secondary" type="button">Refresh ID token</button></p>
+      <textarea id="token" readonly aria-label="Short-lived Identity Platform ID token"></textarea>
+      <p><button id="copy-token" class="secondary" type="button">Copy token locally</button></p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      onAuthStateChanged,
+      signInWithPopup,
+      signOut,
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+    const status = document.querySelector("#status");
+    const error = document.querySelector("#error");
+    const claimsCard = document.querySelector("#claims-card");
+    const claimsElement = document.querySelector("#claims");
+    const tokenElement = document.querySelector("#token");
+    const signIn = document.querySelector("#sign-in");
+    const signOutButton = document.querySelector("#sign-out");
+    let auth;
+    let currentUser;
+
+    function showError(value) {
+      error.textContent = value ? String(value) : "";
+    }
+
+    function decodePayload(token) {
+      const payload = token.split(".")[1];
+      const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(atob(normalized.padEnd(normalized.length + (4 - normalized.length % 4) % 4, "=")));
+    }
+
+    async function renderUser(user) {
+      currentUser = user;
+      if (!user) {
+        signIn.hidden = false;
+        signOutButton.hidden = true;
+        claimsCard.hidden = true;
+        status.textContent = "Not signed in.";
+        return;
+      }
+      const token = await user.getIdToken(true);
+      const payload = decodePayload(token);
+      const displayed = {
+        sub: payload.sub,
+        email: payload.email,
+        email_verified: payload.email_verified,
+        auth_time: payload.auth_time,
+        exp: payload.exp,
+        provider: payload.firebase?.sign_in_provider,
+      };
+      claimsElement.replaceChildren();
+      for (const [key, value] of Object.entries(displayed)) {
+        const term = document.createElement("dt");
+        term.textContent = key;
+        const definition = document.createElement("dd");
+        definition.textContent = String(value ?? "");
+        claimsElement.append(term, definition);
+      }
+      tokenElement.value = token;
+      status.textContent = "Signed in. Claims were decoded locally.";
+      signIn.hidden = true;
+      signOutButton.hidden = false;
+      claimsCard.hidden = false;
+    }
+
+    try {
+      if (!window.IDENTITY_PLATFORM_CONFIG?.apiKey || !window.IDENTITY_PLATFORM_CONFIG?.appId) {
+        throw new Error("Create config.js from config.example.js and add the Firebase web app config.");
+      }
+      const app = initializeApp(window.IDENTITY_PLATFORM_CONFIG);
+      auth = getAuth(app);
+      onAuthStateChanged(auth, (user) => renderUser(user).catch(showError));
+      status.textContent = "Ready. Click Sign in with Google.";
+    } catch (cause) {
+      showError(cause.message);
+      status.textContent = "Configuration required.";
+      signIn.disabled = true;
+    }
+
+    signIn.addEventListener("click", async () => {
+      showError("");
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      } catch (cause) {
+        showError(cause.message);
+      }
+    });
+
+    signOutButton.addEventListener("click", () => signOut(auth).catch((cause) => showError(cause.message)));
+    document.querySelector("#refresh-token").addEventListener("click", () => renderUser(currentUser).catch(showError));
+    document.querySelector("#copy-token").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(tokenElement.value);
+      status.textContent = "Token copied locally. It expires soon; do not store it.";
+    });
+  </script>
+  <script src="config.js"></script>
+</body>
+</html>
