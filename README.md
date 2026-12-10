@@ -10,15 +10,18 @@ tax brackets), and the multi-user identity/workspace service.
 
 ## Contribution workflow
 
-The direct-to-`main` delivery workflow applies only to `pf-base`, `pf-postman`, and
-`pf-improvements`: changes are committed and pushed directly to `main`, and CI and
-release automation run from the resulting push. `workflow_dispatch` remains
-available for intentional manual reruns and operational actions.
+Every PF repository, including `pf-base`, `pf-postman`, and `pf-improvements`,
+uses the same delivery workflow: work on a dedicated branch and submit every change
+through a pull request targeting `main`. `main` is protected in every repository:
+direct pushes, force-pushes, and deletion are blocked, and the repository's required
+status checks must pass before merge. Merges to `main` are the release input for each
+repository's CI and release automation. `workflow_dispatch` remains available for
+intentional manual reruns and operational actions.
 
-Other PF repositories retain their own contribution and CI workflows, including
-pull-request checks where documented by their local `AGENTS.md`. The repositories
-remain public, with GitHub Issues, Projects, forks, and pull requests available
-according to each repository's settings.
+Required checks, review rules, and release automation are repository-specific and
+are documented in each local `AGENTS.md`. The repositories remain public, with
+GitHub Issues, Projects, forks, and pull requests available according to each
+repository's settings.
 
 ## Subprojects
 
