@@ -76,8 +76,11 @@ python3 scripts/update-workspace.py
 GCP API Gateway (`pf-svc-88uq0qjn.uc.gateway.dev`)
   └─> pf-svc-gateway-proxy ──> pf-svc-reference / pf-svc-income / pf-svc-user
 
-All external and service-to-service requests to `pf-svc-*` pass through
-`pf-svc-gateway-proxy`; services never call each other through direct Cloud Run URLs.
+All external requests to `pf-svc-*` pass through the API Gateway and
+`pf-svc-gateway-proxy`. One backend-to-backend call is still direct and transitional:
+`pf-svc-income` calls `pf-svc-reference` through its Cloud Run URL with a Google identity
+token (`PF_SVC_REFERENCE_URL`, injected by the income deploy workflow). It is not the
+final architecture; see the gateway entry-point rule in [`AGENTS.md`](AGENTS.md).
 
 pf-svc-reference, pf-svc-income ──> share Makefiles/scripts from pf-svc-common
 
@@ -87,7 +90,7 @@ pf-sheets ──> HTTP: triggers pf-svc-reference export ──> Google Sheets/D
 - `pf-db` owns the schema; `pf-svc-reference`, `pf-svc-income`, and `pf-svc-user` each keep
   their own persistence adapters but connect to the same Postgres instance. `pf-svc-user` owns
   behavior over the `USR_` tables.
-- `pf-svc-income` consumes `pf-svc-reference` over HTTP through `pf-svc-gateway-proxy` for exchange rates and tax brackets.
+- `pf-svc-income` consumes `pf-svc-reference` over HTTP for exchange rates and tax brackets, currently through the direct Cloud Run URL (transitional, see above).
 - `pf-svc-common` provides reusable `make install/test/lint/check/...` targets for FastAPI services.
 - `pf-sheets` is a Google Apps Script macro: it triggers a `pf-svc-reference` export over HTTP,
   then reads the resulting CSV from Google Drive and upserts it into a Sheet.
