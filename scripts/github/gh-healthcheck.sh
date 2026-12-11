@@ -7,7 +7,7 @@
 set -euo pipefail
 
 unset SSL_CERT_FILE _SSL_CERT_FILE
-source "$HOME/Documents/scripts/unset_proxies.sh"
+unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy
 
 env | grep -iE 'ssl_cert|http_proxy|https_proxy' || true
 gh run list --repo mrturo-pf/pf-base --limit 5

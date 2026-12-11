@@ -231,11 +231,12 @@ before deciding which one is stale.
 
 ## GitHub and network operations
 
-Before any interaction with GitHub through `gh`, including read-only commands, run
-`unset-proxies` or its underlying script:
+Some networks set HTTP(S) proxy environment variables that break `gh` connectivity
+or TLS. Before any interaction with GitHub through `gh`, including read-only
+commands, clear them in the same shell:
 
 ```bash
-source "$HOME/Documents/scripts/unset_proxies.sh"
+unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy
 ```
 
 If `gh` reports `tls: failed to verify certificate: x509: certificate signed by
