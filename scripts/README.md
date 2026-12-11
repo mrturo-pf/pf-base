@@ -6,7 +6,7 @@ Repository utilities are grouped by responsibility:
 - [`git/`](git/README.md) — ecosystem branch/PR orchestration and recovery;
 - [`local/`](local/README.md) — local service-stack helpers;
 - [`github/`](github/README.md) — GitHub connectivity helpers;
-- [`neon/`](neon/README.md) — Neon validation helpers and runtime templates;
+- [`neon/`](neon/pf-neon-script-base.sh) — Neon validation helpers and runtime templates (base template: `pf-neon-script-base.sh`);
 - `cloudshell/` — runtime-only Cloud Shell scripts and archives.
 
 Run scripts from the repository root unless their README says otherwise.
