@@ -6,13 +6,7 @@ set -euo pipefail
 umask 077
 
 neon_unset_proxies() {
-  local unset_script="$HOME/Documents/scripts/unset_proxies.sh"
-  [[ -f "$unset_script" ]] || {
-    printf 'missing_unset_proxies_script=%s\n' "$unset_script" >&2
-    return 1
-  }
-  # shellcheck disable=SC1090
-  source "$unset_script"
+  unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy
 }
 neon_require_commands() {
   local command

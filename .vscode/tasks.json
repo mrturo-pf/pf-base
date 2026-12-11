@@ -4,7 +4,7 @@
     {
       "label": "Update PF workspace repositories",
       "type": "shell",
-      "command": "python3 /Users/a0a11b7/Documents/reps-personal/pf/scripts/update-workspace.py",
+      "command": "python3 ${workspaceFolder}/scripts/update-workspace.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },

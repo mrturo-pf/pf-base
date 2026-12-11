@@ -38,9 +38,7 @@ require_command gcloud
 require_command curl
 require_command python3
 
-if command -v unset-proxies >/dev/null 2>&1; then
-  unset-proxies >/dev/null
-fi
+unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy
 
 create_key() {
   local display_name="$1"
