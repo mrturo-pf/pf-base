@@ -198,8 +198,8 @@ repository's settings.
 - The GCP API Gateway is the only approved production entry point for `pf-svc-*`
   traffic. External callers and backend-to-backend calls must use the gateway facade;
   direct Cloud Run URLs are restricted to the gateway/proxy path, controlled rollback,
-  and explicitly authorized operator diagnostics. A direct income-to-reference call is
-  transitional only and must not be treated as the final architecture.
+  and explicitly authorized operator diagnostics. The current direct income-to-reference call (Cloud Run URL with a Google identity
+  token) is transitional only and must not be treated as the final architecture.
 - Documentation-only, formatting-only, mechanical refactors, and generated files do
   not require artificial tests, but applicable validation still has to run.
 
@@ -211,8 +211,13 @@ with implementation:
 - `modules/pf-svc-reference/docs/api.md`
 - `modules/pf-svc-income/docs/api.md`
 - `modules/pf-sheets/docs/api.md`
-- Backend request correlation contract: `X-Request-ID`, canonical UUIDv4 validation,
-  `request_id` structured logging, response echoing, and downstream propagation.
+- `modules/pf-svc-user/docs/api.md`
+
+The backend request correlation contract is a cross-repository behavior rather than a
+file: `X-Request-ID`, canonical UUIDv4 validation, `request_id` structured logging,
+response echoing, and downstream propagation must stay consistent across every
+`pf-svc-*` backend and the gateway proxy.
+
 The canonical Postman collection and environments live in the independent
 [`pf-postman`](https://github.com/mrturo-pf/pf-postman) repository. Update that
 repository for Postman contract catalog changes; do not recreate Postman assets in
