@@ -1,6 +1,6 @@
 # Local Identity Platform demo
 
-A static, local-only Google Sign-In harness for IMP-022. It obtains a short-lived Identity Platform ID token and displays sanitized claims locally so the canonical `sub`, email, `email_verified`, `auth_time`, and expiry can be verified before JIT provisioning.
+A static, local-only Google Sign-In harness. It obtains a short-lived Identity Platform ID token and displays sanitized claims locally so the canonical `sub`, email, `email_verified`, `auth_time`, and expiry can be verified before JIT provisioning.
 
 ## Prerequisites
 

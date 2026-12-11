@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run IMP-017 API-key boundary tests from the local machine.
+# Run PI-key boundary tests from the local machine.
 #
 # The script creates short-lived test keys, never prints their values, validates
 # enabled/revoked/wrong-API behavior, and deletes every test key on exit.
@@ -140,7 +140,7 @@ printf 'Testing gateway: https://%s%s\n' "$GATEWAY_HOST" "$BUSINESS_PATH"
 printf 'Managed service: %s\n\n' "$MANAGED_SERVICE"
 
 read -r revoked_id revoked_key < <(
-  create_key "IMP-017 revoked-key test" "$MANAGED_SERVICE"
+  create_key "revoked-key test" "$MANAGED_SERVICE"
 )
 CREATED_KEYS+=("$revoked_id")
 assert_status "enabled test key" "200" \
@@ -160,7 +160,7 @@ if ! assert_eventual_rejection "revoked test key" \
 fi
 
 read -r wrong_api_id wrong_api_key < <(
-  create_key "IMP-017 wrong-api test" "storage.googleapis.com"
+  create_key "wrong-api test" "storage.googleapis.com"
 )
 CREATED_KEYS+=("$wrong_api_id")
 assert_status "key restricted to another API" "400,401,403" \
@@ -169,7 +169,7 @@ assert_status "key restricted to another API" "400,401,403" \
 
 printf '\nWrong-API restriction test passed. Test keys will be deleted automatically.\n'
 if [ "$revocation_result" -ne 0 ]; then
-  printf 'IMP-017 revocation test remains inconclusive because API Gateway cache propagation exceeded the configured window.\n' >&2
+  printf 'Revocation test remains inconclusive because API Gateway cache propagation exceeded the configured window.\n' >&2
   exit 2
 fi
-printf 'IMP-017 API-key boundary tests passed.\n'
+printf 'API-key boundary tests passed.\n'
