@@ -157,6 +157,32 @@ architecture: scale-to-zero, on-demand jobs, free tooling, and no unnecessary
 provisioning. Any infrastructure proposal must state its cost impact and the cheaper
 alternatives considered.
 
+## Agent delegation
+
+Project subagents live in `.claude/agents/`. Delegate to them instead of working
+inline when the request matches:
+
+| Agent | Use when the request is to... | Access |
+| --- | --- | --- |
+| `pf-reader` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
+| `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, or assess risks and trade-offs | read-only |
+| `pf-coder` | write or modify code, tests, or documentation in a specific repository | read/write |
+
+Rules:
+
+- Prefer `pf-reader` for broad exploration so the main context stays small.
+- For non-trivial or cross-repository changes, run `pf-thinker` first, review its plan
+  with the user when it affects contracts or ownership, then hand each repository's
+  steps to `pf-coder`.
+- Run one `pf-coder` per affected repository, in dependency order (schema before
+  consumers), and review each diff independently.
+- Delegation does not relax any shared rule: agents must not commit, push, create
+  branches, open pull requests, or create issues without an explicit user command.
+- When changing an agent definition, keep its `description` aligned with this table.
+
+Repository-specific delegation rules, if any, belong in that repository's local
+`AGENTS.md`.
+
 ## Repository contribution workflow
 
 Every PF repository, including `pf-base`, `pf-postman`, and `pf-improvements`,
