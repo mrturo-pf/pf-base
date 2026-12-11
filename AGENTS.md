@@ -192,13 +192,17 @@ repository's settings.
   and must validate compatibility at the integration boundary.
 - Every HTTP request handled by a `pf-svc-*` backend must have an effective
   `X-Request-ID`: preserve a valid canonical UUIDv4 supplied by the caller, generate
-  one when absent, reject malformed/oversized/duplicate values with `400`, echo the
-  effective ID in the response, and propagate it unchanged across backend calls and
-  retries. New backend services and clients must adopt this contract before release.
+  one when absent, normalize valid uppercase input, reject malformed/oversized/duplicate
+  values with `400`, echo the effective ID in the response, bind it as `request_id` in
+  structured logs, and propagate it unchanged across backend calls and retries. Do not
+  create a parallel correlation header. New backend services and clients must adopt
+  this contract before release.
 - The GCP API Gateway is the only approved production entry point for `pf-svc-*`
   traffic. External callers and backend-to-backend calls must use the gateway facade;
   direct Cloud Run URLs are restricted to the gateway/proxy path, controlled rollback,
-  and explicitly authorized operator diagnostics. The current direct income-to-reference call (Cloud Run URL with a Google identity
+  and explicitly authorized operator diagnostics. Do not publish direct Cloud Run URLs
+  as consumer endpoints in documentation, configuration, or integration code. The
+  current direct income-to-reference call (Cloud Run URL with a Google identity
   token) is transitional only and must not be treated as the final architecture.
 - Documentation-only, formatting-only, mechanical refactors, and generated files do
   not require artificial tests, but applicable validation still has to run.
@@ -247,10 +251,16 @@ and verifies `gh` access. Do not bypass TLS verification with insecure flags or
 assume GitHub state when this check fails.
 
 Before pushing, inspect the target repository's active workflow runs and cancel only
-older active runs for the same workflow, branch, and repository. Verify cancellation
-before pushing, then monitor the new run by its exact SHA or run ID. Manual deployment
-approval always requires explicit user authorization. If GitHub is unreachable, retry
-a couple of times and stop; never assume an operation succeeded.
+older active runs for the same workflow, branch, and repository. Active means a
+`queued`, `pending`, `in_progress`, or `waiting` status field; never cancel completed
+runs or runs from another branch or workflow. Verify each cancellation before pushing,
+then monitor the new run by its exact SHA or run ID (for example with `gh run watch`).
+Manual deployment approval always requires explicit user authorization.
+
+If GitHub is unreachable, retry a couple of times with a short wait and stop; never
+loop indefinitely, and never assume a push, cancellation, or approval check succeeded
+because an earlier command in the same sequence did. Report the blocker to the user
+and wait for connectivity to be fixed or for an explicit retry.
 
 ## Local checkout layout
 
