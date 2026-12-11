@@ -10,18 +10,9 @@ tax brackets), and the multi-user identity/workspace service.
 
 ## Contribution workflow
 
-Every PF repository, including `pf-base`, `pf-postman`, and `pf-improvements`,
-uses the same delivery workflow: work on a dedicated branch and submit every change
-through a pull request targeting `main`. `main` is protected in every repository:
-direct pushes, force-pushes, and deletion are blocked, and the repository's required
-status checks must pass before merge. Merges to `main` are the release input for each
-repository's CI and release automation. `workflow_dispatch` remains available for
-intentional manual reruns and operational actions.
-
-Required checks, review rules, and release automation are repository-specific and
-are documented in each local `AGENTS.md`. The repositories remain public, with
-GitHub Issues, Projects, forks, and pull requests available according to each
-repository's settings.
+Every PF repository works on a dedicated branch and merges through a pull request to a
+protected `main`. See [`AGENTS.md`](AGENTS.md#repository-contribution-workflow) for the
+full rule and each repository's `AGENTS.md` for its required checks.
 
 ## Subprojects
 
@@ -160,13 +151,9 @@ workflow for each repository.
 
 ## Global conventions
 
-Fully detailed in each subproject's `AGENTS.md`, in short:
-
-- Code/docs language: English (except official Chilean regulatory terms).
-- `Decimal`/`NUMERIC`, never `float`/`FLOAT` for amounts and rates.
-- Hexagonal architecture (ports and adapters) in `pf-svc-reference` and `pf-svc-income`.
-- SemVer + Conventional Commits.
-- **Cloud cost is always the priority for cloud decisions**: cheapest viable option first
-  (scale-to-zero, free/cheaper equivalents, on-demand over always-on). See
-  [`AGENTS.md`](AGENTS.md#shared-rules) and each subproject's
-  `docs/deployment.md` (pf-svc-reference/pf-svc-income) or `docs/ci.md` (pf-db).
+The ecosystem rules (language, financial precision, request correlation, gateway entry
+point, database identities, and versioning) are defined once in
+[`AGENTS.md`](AGENTS.md#shared-rules); the cloud cost rule is in
+[`AGENTS.md`](AGENTS.md#deployment-and-infrastructure-changes). Repository-specific architecture, such as the
+hexagonal design of `pf-svc-reference` and `pf-svc-income`, is described in each
+repository's `AGENTS.md`.
