@@ -18,13 +18,13 @@ full rule and each repository's `AGENTS.md` for its required checks.
 
 | Folder | What it is | Docs |
 | --- | --- | --- |
-| [`pf-db`](modules/pf-db/README.md) | Single source of truth for the PostgreSQL schema (DDL + Alembic migrations + seeds). No application code. | [README](modules/pf-db/README.md) · [AGENTS](modules/pf-db/AGENTS.md) |
-| [`pf-svc-reference`](modules/pf-svc-reference/README.md) | FastAPI microservice for financial reference data: exchange rates (USD/EUR), indices (UF/UTM/CPI), income tax brackets. | [README](modules/pf-svc-reference/README.md) · [AGENTS](modules/pf-svc-reference/AGENTS.md) |
-| [`pf-svc-income`](modules/pf-svc-income/README.md) | FastAPI microservice for Chilean payroll: payslip import, AFP/health/unemployment insurance/tax computation, PDF reports, and dashboard. | [README](modules/pf-svc-income/README.md) · [AGENTS](modules/pf-svc-income/AGENTS.md) |
-| [`pf-svc-gateway-proxy`](modules/pf-svc-gateway-proxy/README.md) | Scale-to-zero FastAPI routing facade behind the GCP API Gateway for PF backends, including user-context propagation. | [README](modules/pf-svc-gateway-proxy/README.md) · [AGENTS](modules/pf-svc-gateway-proxy/AGENTS.md) |
-| [`pf-svc-user`](modules/pf-svc-user/README.md) | FastAPI service for PF-local users, workspaces, memberships, invitations, and identity-action orchestration. | [README](modules/pf-svc-user/README.md) · [AGENTS](modules/pf-svc-user/AGENTS.md) |
-| [`pf-svc-common`](modules/pf-svc-common/README.md) | Shared infrastructure (Make targets, scripts) consumed by `pf-svc-reference` and `pf-svc-income`. **Not** used by `pf-db`. | [README](modules/pf-svc-common/README.md) |
-| [`pf-sheets`](modules/pf-sheets/README.md) | Google Apps Script (bound to a Sheet) that syncs `pf-svc-reference` exchange rates into a spreadsheet. Versioned in Git, deployed via `clasp`. | [README](modules/pf-sheets/README.md) · [AGENTS](modules/pf-sheets/AGENTS.md) |
+| [`pf-db`](https://github.com/mrturo-pf/pf-db/blob/main/README.md) | Single source of truth for the PostgreSQL schema (DDL + Alembic migrations + seeds). No application code. | [README](https://github.com/mrturo-pf/pf-db/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-db/blob/main/AGENTS.md) |
+| [`pf-svc-reference`](https://github.com/mrturo-pf/pf-svc-reference/blob/main/README.md) | FastAPI microservice for financial reference data: exchange rates (USD/EUR), indices (UF/UTM/CPI), income tax brackets. | [README](https://github.com/mrturo-pf/pf-svc-reference/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-svc-reference/blob/main/AGENTS.md) |
+| [`pf-svc-income`](https://github.com/mrturo-pf/pf-svc-income/blob/main/README.md) | FastAPI microservice for Chilean payroll: payslip import, AFP/health/unemployment insurance/tax computation, PDF reports, and dashboard. | [README](https://github.com/mrturo-pf/pf-svc-income/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-svc-income/blob/main/AGENTS.md) |
+| [`pf-svc-gateway-proxy`](https://github.com/mrturo-pf/pf-svc-gateway-proxy/blob/main/README.md) | Scale-to-zero FastAPI routing facade behind the GCP API Gateway for PF backends, including user-context propagation. | [README](https://github.com/mrturo-pf/pf-svc-gateway-proxy/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-svc-gateway-proxy/blob/main/AGENTS.md) |
+| [`pf-svc-user`](https://github.com/mrturo-pf/pf-svc-user/blob/main/README.md) | FastAPI service for PF-local users, workspaces, memberships, invitations, and identity-action orchestration. | [README](https://github.com/mrturo-pf/pf-svc-user/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-svc-user/blob/main/AGENTS.md) |
+| [`pf-svc-common`](https://github.com/mrturo-pf/pf-svc-common/blob/main/README.md) | Shared infrastructure (Make targets, scripts) consumed by `pf-svc-reference` and `pf-svc-income`. **Not** used by `pf-db`. | [README](https://github.com/mrturo-pf/pf-svc-common/blob/main/README.md) |
+| [`pf-sheets`](https://github.com/mrturo-pf/pf-sheets/blob/main/README.md) | Google Apps Script (bound to a Sheet) that syncs `pf-svc-reference` exchange rates into a spreadsheet. Versioned in Git, deployed via `clasp`. | [README](https://github.com/mrturo-pf/pf-sheets/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-sheets/blob/main/AGENTS.md) |
 
 ## Repository structure
 
@@ -34,13 +34,13 @@ files — this `README.md`, `AGENTS.md`, `docs/`, and `architecture/`. Each subp
 `pf-svc-common`, `pf-sheets`) lives under `modules/` and
 is a **separate, independent git repo**
 with its own remote and commit history; root's `.gitignore` excludes the module
-checkouts and the generated local [`modules/INDEX.json`](modules/INDEX.json).
+checkouts and the generated local `modules/INDEX.json`.
 Clone, pull, and push each subproject from inside its own folder
 (e.g. `modules/pf-svc-reference`) — there is no submodule wiring between them.
 
 ### Module repository index
 
-[`modules/INDEX.json`](modules/INDEX.json) is a local, Git-ignored file generated by
+`modules/INDEX.json` is a local, Git-ignored file generated by
 [`scripts/update-workspace.py`](scripts/update-workspace.py). It contains one
 object per real Git checkout found directly under `modules/`; it does not include
 `improvements`, `postman`, or other repositories outside that directory. Symlinked
@@ -125,11 +125,11 @@ synchronizes the collection and environments to the Postman workspace.
 
 ## Where to start
 
-1. Bring up the database: follow the quick start in [`pf-db`](modules/pf-db/docs/getting-started.md).
-2. Bring up `pf-svc-reference`: [`pf-svc-reference/docs/getting-started.md`](modules/pf-svc-reference/docs/getting-started.md).
-3. Bring up `pf-svc-income`: [`pf-svc-income/docs/getting-started.md`](modules/pf-svc-income/docs/getting-started.md).
-4. Run the initial `pf-svc-user` contract slice: [`pf-svc-user/README.md`](modules/pf-svc-user/README.md).
-5. Set up `pf-sheets`: [`pf-sheets/docs/getting-started.md`](modules/pf-sheets/docs/getting-started.md).
+1. Bring up the database: follow the quick start in [`pf-db`](https://github.com/mrturo-pf/pf-db/blob/main/docs/getting-started.md).
+2. Bring up `pf-svc-reference`: [`pf-svc-reference/docs/getting-started.md`](https://github.com/mrturo-pf/pf-svc-reference/blob/main/docs/getting-started.md).
+3. Bring up `pf-svc-income`: [`pf-svc-income/docs/getting-started.md`](https://github.com/mrturo-pf/pf-svc-income/blob/main/docs/getting-started.md).
+4. Run the initial `pf-svc-user` contract slice: [`pf-svc-user/README.md`](https://github.com/mrturo-pf/pf-svc-user/blob/main/README.md).
+5. Set up `pf-sheets`: [`pf-sheets/docs/getting-started.md`](https://github.com/mrturo-pf/pf-sheets/blob/main/docs/getting-started.md).
 
 ## Scripts
 

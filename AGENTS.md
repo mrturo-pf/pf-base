@@ -41,13 +41,13 @@ change and prevents the root from becoming a duplicate implementation manual.
 
 | Repository | Responsibility | Local instructions |
 | --- | --- | --- |
-| [`pf-db`](modules/pf-db) | PostgreSQL schema, DDL, seeds, and Alembic migrations | [`modules/pf-db/AGENTS.md`](modules/pf-db/AGENTS.md) |
-| [`pf-svc-reference`](modules/pf-svc-reference) | Financial reference data and HTTP API | [`modules/pf-svc-reference/AGENTS.md`](modules/pf-svc-reference/AGENTS.md) |
-| [`pf-svc-income`](modules/pf-svc-income) | Payroll, tax, and employer domain plus HTTP API | [`modules/pf-svc-income/AGENTS.md`](modules/pf-svc-income/AGENTS.md) |
-| [`pf-svc-gateway-proxy`](modules/pf-svc-gateway-proxy) | Scale-to-zero routing facade for API Gateway to PF backends | [`modules/pf-svc-gateway-proxy/AGENTS.md`](modules/pf-svc-gateway-proxy/AGENTS.md) |
-| [`pf-svc-user`](modules/pf-svc-user) | PF-local user, workspace, membership, invitation, and identity-action service | [`modules/pf-svc-user/AGENTS.md`](modules/pf-svc-user/AGENTS.md) |
-| [`pf-sheets`](modules/pf-sheets) | Google Apps Script, Sheets integration, and Web App | [`modules/pf-sheets/AGENTS.md`](modules/pf-sheets/AGENTS.md) |
-| `pf-svc-common` | Shared infrastructure and Make targets | [`modules/pf-svc-common/README.md`](modules/pf-svc-common/README.md) · [`modules/pf-svc-common/AGENTS.md`](modules/pf-svc-common/AGENTS.md) |
+| [`pf-db`](https://github.com/mrturo-pf/pf-db) | PostgreSQL schema, DDL, seeds, and Alembic migrations | [`modules/pf-db/AGENTS.md`](https://github.com/mrturo-pf/pf-db/blob/main/AGENTS.md) |
+| [`pf-svc-reference`](https://github.com/mrturo-pf/pf-svc-reference) | Financial reference data and HTTP API | [`modules/pf-svc-reference/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-reference/blob/main/AGENTS.md) |
+| [`pf-svc-income`](https://github.com/mrturo-pf/pf-svc-income) | Payroll, tax, and employer domain plus HTTP API | [`modules/pf-svc-income/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-income/blob/main/AGENTS.md) |
+| [`pf-svc-gateway-proxy`](https://github.com/mrturo-pf/pf-svc-gateway-proxy) | Scale-to-zero routing facade for API Gateway to PF backends | [`modules/pf-svc-gateway-proxy/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-gateway-proxy/blob/main/AGENTS.md) |
+| [`pf-svc-user`](https://github.com/mrturo-pf/pf-svc-user) | PF-local user, workspace, membership, invitation, and identity-action service | [`modules/pf-svc-user/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-user/blob/main/AGENTS.md) |
+| [`pf-sheets`](https://github.com/mrturo-pf/pf-sheets) | Google Apps Script, Sheets integration, and Web App | [`modules/pf-sheets/AGENTS.md`](https://github.com/mrturo-pf/pf-sheets/blob/main/AGENTS.md) |
+| `pf-svc-common` | Shared infrastructure and Make targets | [`modules/pf-svc-common/README.md`](https://github.com/mrturo-pf/pf-svc-common/blob/main/README.md) · [`modules/pf-svc-common/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-common/blob/main/AGENTS.md) |
 
 The root repository (`pf-base`) contains ecosystem-level documentation, architecture
 descriptions, and coordination rules. The Postman collection and environments are
@@ -56,7 +56,7 @@ repository. Each directory under `modules/` is an independent Git repository wit
 its own history, remote, and working tree. Run Git commands from the repository they
 affect.
 
-The generated [`modules/INDEX.json`](modules/INDEX.json) is the metadata catalog for
+The generated `modules/INDEX.json` is the metadata catalog for
 module checkouts. It is maintained by [`scripts/update-workspace.py`](scripts/update-workspace.py)
 and is intentionally limited to real Git repositories directly under `modules/`;
 repositories in `improvements/`, `postman/`, or other locations are not included.
