@@ -167,7 +167,10 @@ status checks must pass before merge. Merges to `main` are the release input for
 repository's CI and release automation. `workflow_dispatch` remains available for
 intentional manual reruns and operational actions.
 
-Required checks, review rules, and release automation are repository-specific and
+Every repository also requires the shared `Documentation links` check (strict
+`pf-svc-common/scripts/check_docs.py`: broken links, missing anchors, and
+maintainer-local paths). Other required checks, review rules, and release automation
+are repository-specific and
 are documented in each local `AGENTS.md`. The repositories remain public, with
 GitHub Issues, Projects, forks, and pull requests enabled where supported by each
 repository's settings.
