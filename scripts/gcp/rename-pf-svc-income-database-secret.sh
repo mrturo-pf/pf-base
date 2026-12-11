@@ -16,7 +16,7 @@ IMAGE=""
 HEALTH_URL=""
 AUTHENTICATED_URL=""
 API_KEY_ENV=""
-ENV_FILE="secrets/.env.imp021.local"
+ENV_FILE="secrets/.env.imp020.local"
 DELETE_OLD=0
 CONFIRM_DELETE_OLD=0
 FORCE_COPY=0
@@ -28,7 +28,7 @@ usage() {
 Usage:
   rename-pf-svc-income-database-secret.sh [--delete-old --confirm-delete-old]
 
-All deployment values are loaded from the git-ignored `secrets/.env.imp021.local` file.
+All deployment values are loaded from the git-ignored `secrets/.env.imp020.local` file.
 The only operational flags are the two-phase cleanup controls below.
 
 Optional:
