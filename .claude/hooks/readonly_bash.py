@@ -21,7 +21,7 @@ import shlex
 import sys
 
 READ_ONLY = {
-    "ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "cut", "tr",
+    "ls", "cat", "head", "tail", "wc", "rg", "sort", "uniq", "cut", "tr",
     "pwd", "stat", "file", "diff", "basename", "dirname", "realpath", "find", "git",
 }
 GIT_READ_ONLY = {
@@ -34,12 +34,36 @@ GIT_READ_ONLY = {
 # --config-env, ...) is blocked.
 GIT_GLOBAL_ALLOWED = {"--no-pager"}
 # git options that write a file or run an external program.
-GIT_BLOCKED_PREFIXES = ("--output", "--ext-diff", "--textconv", "--filters")
+# --no-index diffs any directory, ignoring .gitignore and the credential name checks.
+GIT_BLOCKED_PREFIXES = ("--output", "--ext-diff", "--textconv", "--filters", "--no-index")
 FIND_BLOCKED_PREFIXES = ("-exec", "-ok", "-delete", "-fprint", "-fls")
 RG_BLOCKED_PREFIXES = ("--pre", "--hostname-bin")
 SORT_BLOCKED_PREFIXES = ("--output", "--compress-program")
 FILE_BLOCKED_PREFIXES = ("--compile",)
 TAIL_BLOCKED_PREFIXES = ("--follow", "--retry")
+# Credential file names. Only path-shaped parts are checked (no regex characters), so a
+# search pattern such as `credentials` or `\.pem` is not a false positive.
+SECRET_NAME = re.compile(
+    r"^\.env(?!\.(?:example|sample|template)$)|^\.(?:npmrc|netrc|pgpass)$|^id_(?:rsa|dsa|ecdsa|ed25519)"
+    r"|\.(?:pem|key|p12|pfx|jks|tfvars|tfstate|env)$|^\.pypirc$|^\.clasprc|^(?:adc\.json|access_tokens\.db)$"
+    r"|(?:^|[-_.])credentials?\.(?:json|ya?ml|toml|ini|conf|cfg|db|csv|txt|xml|properties)$",
+    re.IGNORECASE,
+)
+# Directories whose files are credentials: searching one lists them all (`rg . ~/.ssh`).
+SECRET_DIRS = {"secrets", ".ssh", ".aws", ".gnupg", ".kube", ".docker"}
+PATH_PART = re.compile(r"^[\w.@+~-]+$")
+# Commands that read the files named on the command line: a glob could expand to a
+# credential file. rg is handled apart (their pattern may contain `*`).
+GLOB_CHARS = set("*?[")
+GLOB_READERS = {"cat", "head", "tail", "wc", "diff", "stat", "file", "sort", "realpath", "cut"}
+# shortcut: a glob given to find, git, or ls is not blocked; revisit if agents misuse it.
+# The rg pattern is exempt from the name checks (`rg process.env`); operands are not.
+# rg options that take a separate value, so the next word is not the pattern.
+SEARCH_VALUE_OPTIONS = {"-A", "-B", "-C", "-m", "-t", "-T", "-d", "-M", "-j", "--max-count", "--context",
+                        "--after-context", "--before-context", "--type", "--max-depth"}
+# Options that make a search read hidden, ignored, or nested files.
+RG_OPEN_PREFIXES = ("--hidden", "--no-ignore", "--unrestricted", "--glob", "--iglob")
+
 # uniq options that take a separate numeric argument.
 UNIQ_ARG_OPTIONS = {"-f", "-s", "-w"}
 
@@ -156,10 +180,52 @@ def check_uniq(args: list[str]) -> str | None:
     return None
 
 
+def secret_argument(command: str, args: list[str]) -> str | None:
+    """Return an argument that names a credential file (also as `--opt=path`, `rev:path`)."""
+    # rg: the first plain word is the pattern. Any other way to give it (-e, -f, attached
+    # values, `--`) disables the exemption, so every word is checked as a possible file.
+    pattern_index = None
+    if command == "rg" and not any(
+        a == "--" or a.startswith(("--regexp", "--file"))
+        or (a.startswith("-") and not a.startswith("--") and set("ef") & set(a[1:]))
+        for a in args
+    ):
+        for i, a in enumerate(args):
+            if not a.startswith("-") and not (i and args[i - 1] in SEARCH_VALUE_OPTIONS):
+                pattern_index = i
+                break
+    for index, arg in enumerate(args):
+        if index == pattern_index:
+            continue
+        if GLOB_CHARS & set(arg):
+            if command in GLOB_READERS or command == "rg":
+                return arg
+        tail = arg.split("=", 1)[-1]
+        for value in (arg, tail, tail.split(":", 1)[-1], re.sub(r"^-[A-Za-z]", "", arg)):
+            parts = [p for p in re.split(r"[/:]", value) if p]
+            if "/" in value and any(p.lower() in SECRET_DIRS for p in parts):
+                return arg
+            if any(PATH_PART.match(p) and SECRET_NAME.search(p) for p in parts):
+                return arg
+            pathy = "/" in value or value.startswith(".")
+            if pathy and any(re.fullmatch(r"(?:.*-)?\.?credentials", p, re.I) for p in parts):
+                return arg
+    return None
+
+
 def check_command(words: list[str]) -> str | None:
     command, args = words[0], words[1:]
     if command not in READ_ONLY:
         return f"command not allowed: {command}"
+    if secret_argument(command, args):
+        return "reading credential files (.env*, *.pem, *.key, credentials, secrets/, globs) is not allowed"
+    if command == "diff" and any(w.startswith("--rec") or short_cluster_has(w, "r") for w in args):
+        return "recursive diff can read credential files; name the files"
+    if command == "rg" and (
+        has_prefix(args, RG_OPEN_PREFIXES)
+        or any(w in ("-g", "-.") or short_cluster_has(w, "ug.") for w in args)
+    ):
+        return "rg options that read hidden or ignored files are not allowed"
     if command == "git":
         return check_git(args)
     if command == "uniq":

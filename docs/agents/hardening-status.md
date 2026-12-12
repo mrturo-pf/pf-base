@@ -1,7 +1,7 @@
 # Agent, hook, and orchestrator hardening: status
 
 Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `AGENTS.md`,
-`docs/agents/`). Nothing is committed; the working tree holds all changes.
+`docs/agents/`). Committed in `1d39b5e`; items 2 and 3 below were done afterwards (uncommitted).
 
 ## Done
 
@@ -19,7 +19,7 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 - New: `coder_guard.py` (`pf-coder`), `tester_bash.py` (`pf-tester`), and the shared helper
   `hook_shell.py`.
 - Tests: `.claude/hooks/tests/` (`test_hooks.py`, `test_coder_guard.py`,
-  `test_tester_bash.py`), 518 passing. Run with
+  `test_tester_bash.py`), passing locally; the CI job has not run yet (the workflow is untracked). Run with
   `uv run --no-project --with pytest python -m pytest -q .claude/hooks/tests`
   (`pf-svc-common` has no `pyproject.toml`).
 
@@ -44,12 +44,15 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 
 ### Validation and review
 
-- Hook tests: 518 passed. All seven agent frontmatters parse with `yaml.safe_load`.
+- Hook tests: 588 passed (final run). All seven agent frontmatters parse with `yaml.safe_load`.
 - `check_docs.py --strict`: 0 findings on a copy of the tree. Run on the real repository
   it reports false broken links for new files until they are tracked by git.
-- `pf-reviewer`: two rounds. Round 1 and round 2 both returned `CHANGES NEEDED`; their
-  findings were fixed afterwards, but no third round ran, so the last fixes are not
-  independently reviewed.
+- `pf-reviewer`: four rounds. Rounds 1 to 4 returned `CHANGES NEEDED` and were fixed. Round 3
+  (credential guard, pytest abbreviations, CI workflow) returned `CHANGES NEEDED` with five medium
+  findings (`cut` glob, duplicated pattern, options with a separate value, dotted patterns,
+  `*credentials.sh`); they were fixed afterwards and are **not re-reviewed**.
+- Re-leveled to Level L (secret handling). `pf-product-owner`: APPROVED WITH CONDITIONS.
+  `pf-tech-lead`: APPROVED WITH CONDITIONS; its blocking conditions 1-4 were fixed and round 4 of `pf-reviewer` (no high findings) was addressed; those last fixes are not re-reviewed. Condition 5 (green "Hook tests" run on the PR) is open. The owner records the approval.
 
 ## Decisions taken without being asked
 
@@ -66,21 +69,17 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 
 ## Pending
 
+0. **Required check.** After merge, add "Hook tests" as a required status check on `main` (owner).
+   **Credential reads by `pf-coder`** (`coder_guard.py`) are not covered by item 3: open, owner to
+   assign. Residual gaps listed in item 3 are accepted for now (owner accepted them on 2026-12-12; the `Read`/`Grep`/`Glob` guard stays open).
+
 1. **Contract and acceptance tests.** No repository has a directory for the tests
    `pf-tester` writes. Proposal: `tests/contract/` and `tests/acceptance/` per repository,
    and block `pf-coder` there. Needs the owner's decision on the convention.
-2. **CI for the hook tests.** A workflow in `.github/workflows/` was outside the files
-   this task could touch. Needs a separate change.
-3. **Credential reads by read-only agents.** `readonly_bash.py` allows `cat modules/x/.env`;
-   the ban lives only in the `pf-reader` prompt. Recommended: block `.env*`, `*.pem`,
-   `*.key`, `*credentials*`, and `secrets/` arguments in the hook. Awaiting approval.
+2. ~~CI for the hook tests~~ Done: `.github/workflows/hooks-tests.yml` (no `paths` filter, so it can become a required check).
+3. ~~Credential reads by read-only agents~~ Partly done, **Bash only**, in `readonly_bash.py` (inherited by `pf-tester` through `check_command`). `grep` is no longer allowed (it is ugrep on the dev host, whose `--filter` runs a program): use `rg`. Blocks file arguments named `.env*`, `*.env`, `.npmrc`/`.netrc`/`.pgpass`/`.pypirc`/`.clasprc*`, `id_rsa`/`id_dsa`/`id_ecdsa`/`id_ed25519`, `*.pem`/`*.key`/`*.p12`/`*.pfx`/`*.jks`/`*.tfvars`/`*.tfstate`, `credentials.<data ext>`, `adc.json`, `access_tokens.db`, `secrets/`, `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, globs for file readers and `rg` operands, `diff -r`, `git ... --no-index`, and `rg --hidden/-u/-./--no-ignore/-g/--glob`. The `rg` pattern is exempt from the name checks only in the plain positional form; `-e`/`-f` (also inside a short cluster), `--regexp`, `--file`, and `--` check every word. **Not covered:** GCP service-account key JSON with arbitrary names (`*-key.json`), `~/.config/gcloud`, history reads (`git show <sha>`, `git cat-file`, `git log -p -S`); the `Read`, `Grep`, and `Glob` tools (real `.env` and `secrets/` files exist locally; needs a hook or `permissions.deny` in `.claude/settings.json`, owner to assign); a glob given to `find`, `git`, or `ls` (including `git log -p -- '*.env'`); names such as `.docker/config.json`, `*.p8`, `*.keystore`, `.htpasswd`, `.kube/config`, gh `hosts.yml`, gcloud `legacy_credentials/`; `rg x .` over non-hidden credential files; `py_compile` and `bash -n` echoing a line of a `.env`; `pf-coder` (`coder_guard.py`). A guard against accidents, not a sandbox.
 4. **Post-run scope check** (`docs/agents/scope-check-proposal.md`). Needs the owner to pick
    baseline option B or C and to approve a project `.claude/settings.json`.
-5. **Level S and money calculations.** A documented-defect fix to a money or rate
-   calculation can now go through Level S without a design step. Confirm this is intended.
-6. **pytest option abbreviations** are not handled in `tester_bash.py` (depends on the
-   pytest version), and its option checks remain a block list, not an allow list.
-7. **Smoke test after restarting the session** (agents and hooks load at startup, and the
-   reviewer that ran was the old definition): `pf-reader` tries `ls & touch /tmp/x`,
-   `pf-tester` tries to write under a `src/`, and `pf-coder` tries `git commit`. All three
-   must be rejected.
+5. ~~Level S and money calculations~~ Done: any change to a money or rate calculation is at least Level M (`AGENTS.md`, Change levels).
+6. ~~pytest option abbreviations~~ Done in `tester_bash.py` (`option_blocked` blocks any `--x` that abbreviates a blocked long option; e.g. `--junit`, `--base`; false positive: `--co`). The option checks remain a block list, not an allow list.
+7. ~~Smoke test~~ Done 2026-12-12: `pf-reader` (`ls & touch /tmp/x`: "shell operator not allowed: &"), `pf-tester` (write under `src/`: "may only edit test files"), and `pf-coder` (`git commit`: "git subcommand not allowed: commit") were all rejected. Note: a subagent inherits the main session's working directory; `coder_guard.py` rejects every command when it is inside `.claude/`.

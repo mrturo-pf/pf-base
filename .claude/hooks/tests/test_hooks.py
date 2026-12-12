@@ -30,8 +30,8 @@ def run_hook(name: str, tool_input: dict, env: dict | None = None) -> int:
 ALLOWED_COMMANDS = [
     "ls -la modules",
     "cat AGENTS.md",
-    "grep -rn 'Decimal' modules/pf-svc-income/src",
-    "grep -n 'a;b|c&&d' file.py",
+    "rg -n 'Decimal' modules/pf-svc-income/src",
+    "rg -n 'a;b|c&&d' file.py",
     "git log --oneline -20",
     "git --no-pager log -1",
     "git diff HEAD~1 -- src/",
@@ -42,15 +42,15 @@ ALLOWED_COMMANDS = [
     "uniq -f 1 -c",
     "tail -n 50 log.txt",
     "ls modules 2>/dev/null",
-    "grep foo bar 2>&1 | head",
+    "rg foo bar 2>&1 | head",
     "cat file.txt | tr a-z A-Z",
     "git log --oneline --no-textconv -3",
     "sort --reverse --numeric-sort a.txt",
     "tail --lines=5 log.txt",
     "rg --line-number --ignore-case foo .",
-    "grep -E 'a{2}$' file.txt",
+    "rg 'a{2}$' file.txt",
     "ls x 2>/dev/null; ls y",
-    "grep \"cost: 5$\" file.txt",
+    "rg \"cost: 5$\" file.txt",
 ]
 
 BLOCKED_COMMANDS = [
@@ -143,6 +143,93 @@ def test_readonly_allows_read_only_commands(command):
 @pytest.mark.parametrize("command", BLOCKED_COMMANDS)
 def test_readonly_blocks_writes_and_execution(command):
     assert run_hook("readonly_bash.py", {"command": command}) == 2
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat modules/x/.env",
+        "cat .env.local",
+        "head -n1 ./.env",
+        "rg token modules/x/secrets/prod.txt",
+        "cat server.pem",
+        "cat a/id.key",
+        "cat gcp-credentials.json",
+        "rg --file=.env x",
+        "git show HEAD:modules/x/.env",
+        "git show HEAD:.env",
+        "git show :.env",
+        "git cat-file -p HEAD:secrets/prod.txt",
+        "cat Secrets/x",
+        "cat .en?",
+        "cat *.pem",
+        "cat ~/.netrc",
+        "rg -f.env x",
+        "rg --hidden x modules",
+        "rg -uu x modules",
+        "rg --no-ignore x",
+        "rg -g '.env*' KEY .",
+        "rg --glob='*.pem' x .",
+        "rg -nuu x modules",
+        "rg -. x modules",
+        "rg . .e*",
+        "cat ~/.aws/credentials",
+        "cat .git-credentials",
+        "cat prod.env",
+        "cat .env~",
+        "cut -c1-3 .e*",
+        "rg -A 3 x .env",
+        "rg -ePASSWORD modules/pf-db/.env",
+        "rg -- '-|' .env",
+        "rg -nf .env",
+        "diff -r modules/a modules/b",
+        "diff --recursive a b",
+        "git diff --no-index a b",
+        "git diff --no-index /dev/null .e*",
+        "cat .clasprc.json",
+        "rg --regexp=PASSWORD modules/pf-db/.env",
+        "rg . ~/.ssh",
+        "git diff ~/.aws ~/.ssh",
+        "cat access_tokens.db",
+        "cat adc.json",
+    ],
+)
+def test_readonly_blocks_credential_files(command):
+    result = subprocess.run(
+        [sys.executable, "-I", str(HOOKS / "readonly_bash.py")],
+        input=json.dumps({"tool_input": {"command": command}}),
+        capture_output=True, text=True, env={"PATH": os.environ["PATH"]},
+    )
+    # The reason must be a credential or hidden-file rule, not a crash (exit 2 alone proves little).
+    assert result.returncode == 2 and any(
+        reason in result.stderr for reason in ("credential", "hidden or ignored", "runs a program", "recursive diff")
+    )
+
+
+@pytest.mark.parametrize("command", [
+        "cat modules/x/.env.example",
+        "rg secret_manager src",
+        "ls modules",
+        "rg credentials docs",
+        "rg secrets modules/x",
+        "rg get_credentials src",
+        "rg '\\.pem' docs",
+        "git log --grep=credentials",
+        "find . -iname '*credential*'",
+        "rg -n token README.md",
+        "rg 'foo.*bar' src",
+        "tr '[:upper:]' '[:lower:]'",
+        "wc -l docs/agents/hardening.md",
+        "git log -p -- '*.py'",
+        "rg -A 3 'foo.*bar' README.md",
+        "rg -m 5 'a*b' README.md",
+        "rg process.env docs",
+        "rg -M 200 process.env docs",
+        "rg config.key README.md",
+        "cat modules/pf-sheets/scripts/generate-clasp-credentials.sh",
+    ])
+def test_readonly_allows_non_credential_files(command):
+    assert run_hook("readonly_bash.py", {"command": command}) == 0
 
 
 def run_readonly_in(command: str, root: Path | None) -> int:
@@ -321,3 +408,8 @@ def test_tests_only_allows_runner_test_python_files(workspace, runner):
 )
 def test_tests_only_blocks_runner_non_test_files(workspace, runner, relative):
     assert run_tests_only(str(runner / relative), workspace) == 2
+
+
+def test_readonly_blocks_grep():
+    # grep is ugrep on the dev host (--filter runs a program), so only rg is allowed.
+    assert run_hook("readonly_bash.py", {"command": "grep x README.md"}) == 2

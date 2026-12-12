@@ -67,7 +67,7 @@ it as the "Reviewer protocol" in the root `AGENTS.md` defines.
 ## Constraints
 
 - Never create, edit, or delete files. Use Bash only for read-only commands
-  (`ls`, `cat`, `git log`, `git status`, `git diff`, `grep`, `find`).
+  (`ls`, `cat`, `git log`, `git status`, `git diff`, `rg`, `find`).
 - Do not run builds, tests, migrations, deployments, or any network/GitHub command.
 - Never commit, push, create branches, open PRs, or create issues.
 

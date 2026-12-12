@@ -30,6 +30,7 @@ def run_tester_bash(command, project_dir=None) -> int:
 
 
 ALLOWED = [
+    "cat modules/x/.env.example",
     "ls x 2>/dev/null; ls y",
     "make test -j4",
     "make test PF_X=1",
@@ -42,7 +43,7 @@ ALLOWED = [
     # Everything readonly_bash.py allows.
     "ls -la modules",
     "cat AGENTS.md",
-    "grep -rn Decimal modules/pf-svc-income/tests",
+    "rg -n Decimal modules/pf-svc-income/tests",
     "git status --porcelain && git diff --stat",
     "git diff --check",
     "find . -name '*.py' -type f",
@@ -75,6 +76,8 @@ ALLOWED = [
 ]
 
 BLOCKED = [
+    "cat .env",
+    "rg --hidden KEY .",
     # Shell expansion hides the real command or option (reviewer round 2).
     "make -C/tmp test",
     "make --directory=/tmp test",
@@ -143,6 +146,8 @@ BLOCKED = [
     "npx jest --config evil.config.js",
     # Test runners with options that write or load code.
     "uv run pytest --junitxml=src/app.py",
+    "uv run pytest --junit=src/app.py",
+    "uv run pytest --base /tmp/x",
     "uv run pytest --basetemp=src",
     "uv run pytest -p evil_plugin",
     "uv run pytest -c evil.ini",

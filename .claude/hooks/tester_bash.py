@@ -148,6 +148,9 @@ def option_blocked(args: list[str], blocked: set[str] | tuple[str, ...]) -> bool
             if any(word.startswith(prefix) for prefix in blocked):
                 return True
         elif name in blocked or (
+            # argparse accepts unambiguous abbreviations: --junit -> --junitxml
+            name.startswith("--") and len(name) > 2 and any(b.startswith(name) for b in blocked if b.startswith("--"))
+        ) or (
             # attached short forms: -pplugin, -oaddopts=x, -cfile.ini
             len(word) > 2 and word[:2] in blocked and not word.startswith("--")
         ):

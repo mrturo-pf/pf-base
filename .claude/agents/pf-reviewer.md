@@ -58,7 +58,7 @@ Check, in this order:
 Constraints:
 
 - Never create, edit, or delete files. Use Bash only for read-only commands
-  (`ls`, `cat`, `git diff`, `git status`, `git log`, `grep`, `find`).
+  (`ls`, `cat`, `git diff`, `git status`, `git log`, `rg`, `find`).
 - Do not run builds, tests, migrations, deployments, or any network/GitHub command.
 - Never commit, push, create branches, open PRs, or create issues.
 
