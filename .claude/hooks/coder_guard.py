@@ -35,9 +35,17 @@ tests/test_coder_guard.py, one case per documented command) except the pf-db com
 that apply migrations, listed above. Writing a migration file (`alembic revision`) is
 allowed.
 
-Known gaps: contract and acceptance tests belong to pf-tester, but no repository has a
-dedicated directory for them yet, so there is nothing to block; a program started by an
-allowed command can write anywhere the OS lets it.
+Contract and acceptance tests belong to pf-tester: `modules/*/tests/contract/` and
+`modules/*/tests/acceptance/` can be read and run but not written (Edit/Write tools,
+redirections, file-writing commands, `git checkout|restore|rm|mv`). Path matching uses
+realpath and casefold. Pathspec magic (`:`-prefixed) and `--pathspec-from-file` on those
+git subcommands fail closed because the hook cannot resolve them.
+
+Known gaps (see docs/agents/hardening-status.md, item 1): ancestors of those folders
+(`rm -r tests`), a glob whose wildcard sits in the protected name (`rm tests/contr*/a.py`),
+`find -delete` and `find -exec rm`, `xargs rm`, `unlink`/`shred`/`patch`, `curl -o`, `wget -O`,
+`tar -x -C`, `unzip -d`, `pushd` (only `cd` is followed), and a program started by an allowed
+command, which can write anywhere the OS lets it.
 """
 from __future__ import annotations
 
@@ -83,6 +91,10 @@ GIT_ALLOWED = {
 GIT_GLOBAL_SAFE = {"--no-pager", "-P", "--no-optional-locks"}
 # --no-index reads any directory, ignoring .gitignore and the credential name checks.
 GIT_BLOCKED_PREFIXES = ("--output", "--open-files-in-pager", "--no-index")
+CONTRACT_DIR = re.compile(r"^modules/[^/]+/tests/(?:contract|acceptance)(?:/|$)")
+CONTRACT_MESSAGE = "contract and acceptance tests belong to pf-tester; pf-coder may read and run them but not write"
+# git subcommands that write files named by pathspecs.
+GIT_WRITERS = {"rm", "mv", "restore", "checkout"}
 # Pathspecs that mean "the whole repository": they would discard other agents' work.
 WHOLE_TREE = {".", "./", "*", ":/", ":/*", ":(top)"}
 CLASP_ALLOWED = {"status", "pull", "deployments", "versions", "logs", "help"}
@@ -113,6 +125,20 @@ def blocked_option(word: str, prefixes: tuple[str, ...]) -> bool:
     )
 
 
+def contract_write_problem(word: str, root: str, base: str | None) -> str | None:
+    """Reason `word` (a path, or `opt=path`) points into a contract or acceptance test folder."""
+    if not root:
+        return None
+    for candidate in ([] if word.startswith("-") else [word]) + ([word.split("=", 1)[1]] if "=" in word else []):
+        expanded = os.path.expanduser(candidate)
+        if not os.path.isabs(expanded):
+            expanded = os.path.join(base or root, expanded)
+        relative = os.path.relpath(os.path.realpath(expanded), os.path.realpath(root)).replace("\\", "/")
+        if CONTRACT_DIR.match(relative.casefold()):
+            return f"{CONTRACT_MESSAGE}: {word}"
+    return None
+
+
 def check_git(args: list[str], root: str, base: str | None) -> str | None:
     index = 0
     while index < len(args) and args[index].startswith("-"):
@@ -121,6 +147,8 @@ def check_git(args: list[str], root: str, base: str | None) -> str | None:
             problem = path_problem(args[index + 1], root, base, PROTECTED)
             if problem:
                 return f"git -C target not allowed: {problem}"
+            # git applies -C to the pathspecs that follow, so the later checks must too.
+            base = os.path.realpath(os.path.join(base or root, os.path.expanduser(args[index + 1])))
             index += 2
             continue
         if option not in GIT_GLOBAL_SAFE:
@@ -140,6 +168,13 @@ def check_git(args: list[str], root: str, base: str | None) -> str | None:
         return f"git {subcommand} on the whole tree is not allowed; name the files"
     if subcommand == "checkout" and rest[:1] != ["--"]:
         return "git checkout is only allowed as `git checkout -- <file>`"
+    if subcommand in GIT_WRITERS:
+        for word in rest:
+            if word.startswith(":") or blocked_option(word, ("--pathspec-from-file",)):
+                return f"git pathspec magic or a pathspec file on `git {subcommand}` cannot be checked: {word}"
+            problem = contract_write_problem(word, root, base)
+            if problem:
+                return problem
     return None
 
 
@@ -215,6 +250,9 @@ def check_words(words: list[str], root: str, base: str | None) -> str | None:
         for word in args:
             if outside_workspace(word, root, base):
                 return f"file-writing command aimed outside the workspace: {word}"
+            problem = contract_write_problem(word, root, base)
+            if problem:
+                return problem
     return None
 
 
@@ -225,6 +263,9 @@ def check_segment(segment: Segment, root: str, base: str | None, depth: int) -> 
         problem = path_problem(target, root, base, PROTECTED)
         if problem:
             return f"redirection target not allowed: {problem}"
+        problem = contract_write_problem(target, root, base)
+        if problem:
+            return problem
     for target in segment.read_targets:
         problem = credential_problem("cat", [target])
         if problem:
@@ -284,7 +325,7 @@ def check_bash(command: str, root: str, cwd: str | None) -> str | None:
 
 
 def check_edit(path: str, root: str, cwd: str | None) -> str | None:
-    return path_problem(path, root, cwd, PROTECTED)
+    return path_problem(path, root, cwd, PROTECTED) or contract_write_problem(path, root, cwd)
 
 
 def main() -> int:

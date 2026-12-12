@@ -31,7 +31,9 @@ While implementing:
 - Make the smallest cohesive change in each affected repository.
 - Follow the local repository's test policy for behavioral changes. Write the unit
   tests that accompany your change; if `pf-tester` already added contract or acceptance
-  tests, make them pass and do not edit or weaken them.
+  tests, make them pass and do not edit or weaken them (the hook blocks writes to
+  `tests/contract/` and `tests/acceptance/`). If the code and one of those tests disagree,
+  stop and report instead of changing either.
 - Work only in the repository and files your brief allows. If the change needs another
   repository or a file outside the brief, stop and report it instead of working around it.
 - Use `Decimal` for monetary/rate values in Python and `NUMERIC` in PostgreSQL. When
