@@ -427,13 +427,13 @@ CREDENTIAL_ALLOWED = [
 ]
 
 
-def run_guard_stderr(command, root):
+def run_guard_stderr(command, root, cwd=None):
     result = subprocess.run(
         [sys.executable, "-I", str(HOOK)],
         input=json.dumps({
             "tool_name": "Bash",
             "tool_input": {"command": command},
-            "cwd": str(root / "modules/pf-svc-income"),
+            "cwd": str(cwd or root / "modules/pf-svc-income"),
         }),
         capture_output=True,
         text=True,
@@ -452,3 +452,154 @@ def test_bash_blocks_credential_reads_with_the_specific_reason(workspace, comman
 @pytest.mark.parametrize("command", CREDENTIAL_ALLOWED)
 def test_bash_keeps_credential_twins_working(workspace, command):
     assert run_guard_stderr(command, workspace)[0] == 0
+
+
+# --- contract and acceptance tests belong to pf-tester (writes only) ----------
+
+CONTRACT_REASON = "belong to pf-tester"
+
+
+@pytest.fixture
+def contract_workspace(workspace):
+    income = workspace / "modules/pf-svc-income"
+    for directory in ("tests/contract", "tests/acceptance", "tests/unit", "tests/contracts", "src"):
+        (income / directory).mkdir(parents=True, exist_ok=True)
+    (income / "src/link_to_contract").symlink_to(income / "tests/contract")
+    return workspace
+
+
+def edit_stderr(tool, path, root):
+    result = subprocess.run(
+        [sys.executable, "-I", str(HOOK)],
+        input=json.dumps({"tool_name": tool, "tool_input": {"file_path": path}}),
+        capture_output=True, text=True,
+        env={"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(root)},
+    )
+    return result.returncode, result.stderr
+
+
+@pytest.mark.parametrize("tool", ["Edit", "Write"])
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "modules/pf-svc-income/tests/contract/test_a.py",
+        "modules/pf-svc-income/tests/acceptance/test_b.py",
+        "modules/pf-svc-income/tests/contract/sub/new.py",
+        "modules/pf-svc-income/src/link_to_contract/a.py",
+        "modules/pf-svc-income/tests/unit/../contract/a.py",
+        "modules/pf-svc-income/Tests/Contract/a.py",
+    ],
+)
+def test_edit_blocks_contract_and_acceptance_tests(contract_workspace, tool, relative):
+    code, stderr = edit_stderr(tool, str(contract_workspace / relative), contract_workspace)
+    assert code == 2 and CONTRACT_REASON in stderr, stderr
+
+
+@pytest.mark.parametrize("tool", ["Edit", "Write"])
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "modules/pf-svc-income/tests/test_unit.py",
+        "modules/pf-svc-income/tests/unit/test_a.py",
+        "modules/pf-svc-income/tests/contracts/a.py",
+        "modules/pf-svc-income/tests/contract_helpers.py",
+        "modules/pf-svc-income/src/contract/a.py",
+        "modules/pf-svc-income/src/app.py",
+    ],
+)
+def test_edit_allows_lookalikes_and_other_tests(contract_workspace, tool, relative):
+    assert edit_stderr(tool, str(contract_workspace / relative), contract_workspace)[0] == 0
+
+
+# (command, cwd relative to the workspace root; None means modules/pf-svc-income)
+CONTRACT_BASH_BLOCKED = [
+    ("echo x > tests/contract/a.py", None),
+    ("echo x >> tests/acceptance/a.py", None),
+    ("tee tests/contract/a.py", None),
+    ("touch tests/contract/a.py", None),
+    ("rm tests/contract/a.py", None),
+    ("mv tests/contract/a.py src/x.py", None),
+    ("mv src/x.py tests/contract/a.py", None),
+    ("cp src/a.py tests/acceptance/a.py", None),
+    ("cp tests/contract/a.py src/x.py", None),  # deliberate over-block: a copy out has a writer verb
+    ("mkdir tests/contract/sub", None),
+    ("ln -s x tests/contract/l", None),
+    ("install src/a.py tests/contract/a.py", None),
+    ("rsync src/a.py tests/contract/", None),
+    ("chmod +x tests/contract/a.py", None),
+    ("truncate -s0 tests/contract/a.py", None),
+    ("sed -i s/a/b/ tests/contract/a.py", None),
+    ("perl -pi -e s/a/b/ tests/contract/a.py", None),
+    ("cp --target-directory=tests/contract src/a.py", None),
+    ("dd of=tests/contract/a.py", None),
+    ("cd tests/contract && touch a.py", None),
+    ("touch a.py", "modules/pf-svc-income/tests/contract"),
+    ("echo x > a.py", "modules/pf-svc-income/tests/acceptance"),
+    ("touch src/link_to_contract/a.py", None),
+    ("cd tests/unit && touch ../contract/a.py", None),
+    ("git checkout -- tests/contract/a.py", None),
+    ("git restore tests/contract/a.py", None),
+    ("git rm tests/contract/a.py", None),
+    ("git mv tests/contract/a.py tests/x.py", None),
+    ("git -C modules/pf-svc-income rm tests/contract/a.py", "."),
+    ("git -C modules/pf-svc-income restore tests/acceptance/a.py", "."),
+    ("git -C modules/pf-svc-income mv tests/contract/a.py tests/x.py", "."),
+]
+
+CONTRACT_BASH_ALLOWED = [
+    ("cat tests/contract/a.py", None),
+    ("rg foo tests/contract", None),
+    ("ls tests/contract", None),
+    ("head -n 3 tests/acceptance/a.py", None),
+    ("sed -n p tests/contract/a.py", None),
+    ("uv run pytest tests/contract -q", None),
+    ("uv run pytest -q", "modules/pf-svc-income/tests/contract"),
+    ("cd tests/contract", None),
+    ("cd tests/contract && uv run pytest -q", None),
+    ("git add tests/contract/a.py", None),
+    ("git diff -- tests/contract", None),
+    ("git log --oneline -- tests/contract", None),
+    ("git -C modules/pf-svc-income log --oneline -- tests/contract", "."),
+    ("echo x > tests/a.txt", None),
+    ("touch tests/test_unit.py", None),
+    ("touch tests/contracts/a.py", None),
+    ("touch tests/contract_helpers.py", None),
+    ("rm tests/test_old.py", None),
+    ("cp src/a.py src/b.py", None),
+    ("sed -i s/a/b/ src/a.py", None),
+    ("git checkout -- tests/test_a.py", None),
+    ("git -C modules/pf-svc-income rm tests/test_unit.py", "."),
+    ("git -C modules/pf-svc-income restore tests/unit/test_a.py", "."),
+    ("git -C ../pf-db status", None),
+]
+
+# Pathspec magic and files of pathspecs cannot be resolved by the hook, so they fail closed.
+GIT_PATHSPEC_BLOCKED = [
+    "git restore ':/modules/pf-svc-income/tests/contract/a.py'",
+    "git rm ':(top)modules/pf-svc-income/tests/contract/a.py'",
+    "git checkout -- ':!src'",
+    "git rm --pathspec-from-file=list.txt",
+    "git restore --pathspec-from-file list.txt",
+]
+
+
+def _cwd(root, relative):
+    return None if relative is None else root / relative
+
+
+@pytest.mark.parametrize(("command", "cwd"), CONTRACT_BASH_BLOCKED)
+def test_bash_blocks_writes_to_contract_tests_with_the_specific_reason(contract_workspace, command, cwd):
+    code, stderr = run_guard_stderr(command, contract_workspace, _cwd(contract_workspace, cwd))
+    assert code == 2 and CONTRACT_REASON in stderr, stderr
+
+
+@pytest.mark.parametrize(("command", "cwd"), CONTRACT_BASH_ALLOWED)
+def test_bash_keeps_reading_and_running_contract_tests(contract_workspace, command, cwd):
+    code, stderr = run_guard_stderr(command, contract_workspace, _cwd(contract_workspace, cwd))
+    assert code == 0, stderr
+
+
+@pytest.mark.parametrize("command", GIT_PATHSPEC_BLOCKED)
+def test_git_pathspec_magic_on_writing_subcommands_fails_closed(contract_workspace, command):
+    code, stderr = run_guard_stderr(command, contract_workspace)
+    assert code == 2 and "pathspec" in stderr.lower(), stderr

@@ -189,7 +189,7 @@ Enforcement and setup:
   | `readonly_bash.py` | `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-tech-lead` (`Bash`) | read-only shell commands only (`git -C` only for paths inside the workspace) |
   | `tests_only.py` | `pf-tester` (`Edit\|Write`) | edits only inside the test directories and a module-root `conftest.py`, after resolving symlinks; the one exception outside the workspace is `.py` files under the sibling `../gcp-scheduler-runner/test/` |
   | `tester_bash.py` | `pf-tester` (`Bash`) | read-only commands plus the test and lint commands documented in the repositories (and the sibling runner's own tests, below `../gcp-scheduler-runner/test/`) |
-  | `coder_guard.py` | `pf-coder` (`Bash\|Edit\|Write`) | no git history or remote changes, cloud or database CLIs, migrations, or publishing; no `.claude/` or `improvements/records/`; no path outside the workspace; no reads of credential files |
+  | `coder_guard.py` | `pf-coder` (`Bash\|Edit\|Write`) | no git history or remote changes, cloud or database CLIs, migrations, or publishing; no `.claude/` or `improvements/records/`; no path outside the workspace; no reads of credential files; no writes to `tests/contract/` or `tests/acceptance/` |
   | `.claude/settings.json` | every agent and the main session (`Read`, and best-effort `Grep` and `Glob`) | `permissions.deny` rules for credential files (`.env*`, `secrets/`, keys, `~/.ssh`, `~/.aws`, ...); kept in step with `readonly_bash.py` by `test_settings_guard.py` |
 
   `pf-product-owner` has no shell. `hook_shell.py` is a helper shared by `tester_bash.py` and
@@ -298,6 +298,24 @@ findings as leads and confirm yourself the lines that decide a verdict or block 
   sound?); at the acceptance gate run `pf-tech-lead` first (is it technically proven?) and
   `pf-product-owner` second (does it meet the brief?). Never run them in parallel on the
   same step.
+
+### Contract and acceptance tests
+
+Behavior, contract, and acceptance tests that `pf-tester` writes before implementation
+live in `tests/contract/` (an observable contract: an HTTP interface, a schema, a
+function boundary) and `tests/acceptance/` (an acceptance criterion from the brief) of
+the module repository that owns the behavior; unit tests stay where each repository
+already keeps them. A module creates these folders when its first improvement needs them
+and documents them in its own `AGENTS.md` at that point; nothing is created empty.
+`pf-coder` may read and run these tests but cannot write to
+`modules/*/tests/contract/` or `modules/*/tests/acceptance/` (the `coder_guard.py` hook
+blocks the main write paths; see [`docs/agents/hardening-status.md`](docs/agents/hardening-status.md)
+item 1), so a test is not changed to pass: when the code and a contract test disagree,
+`pf-coder` stops and reports. Only `pf-tester` changes such a test on purpose, and only
+with the owner's explicit approval recorded in the brief and a `pf-reviewer` check of
+that diff, which is the control for a deliberate change. The hook is a best-effort guard
+against accidents, not a sandbox: it does not stop an ancestor directory being removed, a
+glob in the protected name, or a program started by an allowed command.
 
 ### Stop and escalate
 
