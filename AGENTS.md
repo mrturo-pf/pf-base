@@ -168,8 +168,8 @@ inline when the request matches:
 | `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, or assess risks and trade-offs | read-only |
 | `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository | read/write |
 | `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only (hook-enforced) | read/write (tests only) |
-| `pf-product-owner` | approve or reject a Level M or L improvement at its product gates (recommendation before implementation, acceptance before release or close); judges value, scope, priority, cost, and acceptance, never design, technical soundness (`pf-tech-lead`), or code | read-only |
-| `pf-tech-lead` | approve or reject a Level M or L improvement at its technical gates (recommendation before implementation, technical acceptance before release or close); judges architecture, ownership, security, data, reliability, validation evidence, rollout, and maintainability, never product value (`pf-product-owner`) or code | read-only |
+| `pf-product-owner` | approve or reject a Level M or L improvement at its product gates (recommendation before implementation, acceptance before release or close), and give a light product check to any design, decision, or finished change of lower level; judges value, scope, priority, cost, and acceptance, never design, technical soundness (`pf-tech-lead`), or code | read-only |
+| `pf-tech-lead` | approve or reject a Level M or L improvement at its technical gates (recommendation before implementation, technical acceptance before release or close), and give a light technical check to any design, decision, or finished change of lower level; judges architecture, ownership, security, data, reliability, validation evidence, rollout, and maintainability, never product value (`pf-product-owner`) or code | read-only |
 | `pf-reviewer` | independently review a change against ecosystem rules before it is considered done | read-only |
 
 Enforcement and setup:
@@ -184,15 +184,15 @@ Enforcement and setup:
 ### Standard flow by change type
 
 The `pf-improvements` change levels (S, M, L) decide the sequence. The
-`pf-product-owner` and `pf-tech-lead` verdicts apply to improvements, not to routine work.
+`pf-product-owner` and `pf-tech-lead` verdicts gate improvements at Level M and L; for Level S and routine work both give a light check: on a plan `pf-product-owner` first, then `pf-tech-lead`; on a finished change `pf-tech-lead` first, then `pf-product-owner`.
 
 | Situation | Sequence |
 | --- | --- |
 | Question or exploration | `pf-reader` |
-| Level S: one repository, no contract, schema, or behavior-contract impact | `pf-coder`, then `pf-reviewer` unless the change is trivial |
+| Level S: one repository, no contract, schema, or behavior-contract impact | `pf-coder`, then `pf-reviewer` unless the change is trivial, then `pf-tech-lead` and `pf-product-owner` (light checks) |
 | Level M: one repository, needs a design | `pf-thinker` (recommendation), `pf-product-owner` (recommendation gate), `pf-tech-lead` (technical recommendation gate), user approval, `pf-tester` (contract or acceptance tests first), `pf-coder`, `pf-reviewer`, `pf-tech-lead` (technical acceptance gate), `pf-product-owner` (acceptance gate), user closes |
 | Level L: schema, public contract, security, or several repositories | As Level M, with `pf-reader` first when there is uncertainty, and one `pf-coder` per repository in dependency order (schema before consumers) |
-| Routine work outside an improvement | `pf-coder` and `pf-reviewer`; add `pf-thinker` only when the change crosses repositories or contracts |
+| Routine work outside an improvement | `pf-coder`, `pf-reviewer`, `pf-tech-lead` and `pf-product-owner` (light checks); add `pf-thinker` only when the change crosses repositories or contracts, and then `pf-product-owner` and `pf-tech-lead` check its plan before `pf-coder` starts |
 
 A change that crosses a public contract, schema, repository boundary, or destructive
 operation is Level L regardless of its size.
@@ -201,8 +201,8 @@ operation is Level L regardless of its size.
 
 | Agent | Receives | Returns | Recorded in |
 | --- | --- | --- | --- |
-| `pf-reader` | a question and the repositories to look in | conclusion first, then `path:line` evidence | the session only |
-| `pf-thinker` | the goal, constraints, and brief | recommendation, ordered steps per repository (each one `pf-coder` run), risks, open questions | the improvement's recommendation and plan, drafted for the user |
+| `pf-reader` | a question and the repositories to look in, or a **Request for pf-reader** from `pf-thinker`, `pf-product-owner`, or `pf-tech-lead` | conclusion first, then `path:line` evidence | the session only |
+| `pf-thinker` | the goal, constraints, and brief, or a **Question for pf-thinker** from a reviewer | recommendation, ordered steps per repository (each one `pf-coder` run), risks, open questions | the improvement's recommendation and plan, drafted for the user |
 | `pf-product-owner` | the improvement artifacts (brief, recommendation, plan, evidence), never the conversation | verdict, then value, scope, priority, cost, acceptance, conditions | `Product-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
 | `pf-tech-lead` | the improvement artifacts (brief, recommendation, plan, evidence) and the `pf-reviewer` summaries, never the conversation; evidence about deployed state must be in the artifacts | verdict, then architecture, security, data, reliability, validation, rollout and rollback, debt, conditions | `Tech-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
 | `pf-tester` | the behavior or contract to prove and the target repository | tests added, validation output, failures found | the repository's test files; failures reported to the user and `pf-coder` |
@@ -229,11 +229,16 @@ operation is Level L regardless of its size.
   the user.
 - A failure `pf-tester` attributes to the code returns to `pf-coder`; the test is not
   changed to pass.
-- `pf-product-owner` `NEEDS INFORMATION` returns to the user, not to `pf-thinker`.
+- `pf-product-owner` `NEEDS INFORMATION` returns to the user when the missing piece is a
+  fact or decision only the owner has. When it carries a **Question for pf-thinker**
+  (a design doubt), the main session passes that question to `pf-thinker` and re-invokes
+  the reviewer with the answer, for at most two rounds; then it goes to the user.
   `NOT APPROVED` stops the flow until the user decides. `APPROVED WITH CONDITIONS`
   requires each condition to be resolved, or explicitly overridden by the user, before
   implementation.
-- `pf-tech-lead` follows the same rules: `NEEDS INFORMATION` returns to the user,
+- `pf-tech-lead` follows the same rules, including the **Question for pf-thinker** loop
+  (reviewers cannot call agents; the main session orchestrates it): `NEEDS INFORMATION`
+  returns to the user otherwise,
   `NOT APPROVED` stops the flow until the user decides, and each condition is resolved or
   explicitly overridden before implementation. Its conditions are marked blocking or
   follow-up; only blocking ones gate the next step.
@@ -246,6 +251,14 @@ operation is Level L regardless of its size.
 ### Rules
 
 - Prefer `pf-reader` for broad exploration so the main context stays small.
+- `pf-thinker`, `pf-product-owner`, and `pf-tech-lead` delegate broad reading to
+  `pf-reader`: they cannot call agents, so they return a **Request for pf-reader** and the
+  main session runs the reader (in parallel for independent questions) and re-invokes them
+  with the findings. They read directly only the artifacts under review, `AGENTS.md` files,
+  and specific `path:line` ranges, and they confirm the lines that decide a verdict
+  themselves, because `pf-reader` is a light model.
+- Every `pf-thinker` plan is read against the `pf-product-owner` and `pf-tech-lead` criteria
+  (self-check in its output) before it goes to them; the self-check is not an approval.
 - Review the `pf-thinker` plan with the user when it affects contracts or ownership
   before handing steps to `pf-coder`.
 - Every delegation brief states: the goal in one sentence, essential context, the
