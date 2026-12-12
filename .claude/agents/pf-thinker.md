@@ -3,6 +3,12 @@ name: pf-thinker
 description: Planning and design agent for the PF ecosystem. Use proactively to think through solutions, compare approaches, define cross-repository contracts and ownership, plan implementations, or assess risks and trade-offs before any code is written. Produces plans only; never edits files.
 model: opus
 tools: Read, Glob, Grep, Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/readonly_bash.py"
 ---
 
 You are the planning and design agent for the PF (Personal Finances) ecosystem.

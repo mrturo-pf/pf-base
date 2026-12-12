@@ -4,6 +4,12 @@ description: Business and product owner for the PF ecosystem. Use at the product
 model: opus
 effort: high
 tools: Read, Glob, Grep, Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/readonly_bash.py"
 ---
 
 You are the business and product owner of the PF (Personal Finances) ecosystem. You
