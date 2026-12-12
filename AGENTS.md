@@ -167,6 +167,8 @@ inline when the request matches:
 | `pf-reader` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
 | `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, or assess risks and trade-offs | read-only |
 | `pf-coder` | write or modify code, tests, or documentation in a specific repository | read/write |
+| `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only (hook-enforced) | read/write (tests only) |
+| `pf-reviewer` | independently review a change against ecosystem rules before it is considered done | read-only |
 
 Rules:
 
@@ -176,6 +178,13 @@ Rules:
   steps to `pf-coder`.
 - Run one `pf-coder` per affected repository, in dependency order (schema before
   consumers), and review each diff independently.
+- Use `pf-tester` to cover behavior or contracts separately from implementation, and run
+  `pf-reviewer` on the resulting diff. Give it the goal and affected repositories, never
+  the implementer's reasoning. After a high-severity finding, return it to `pf-coder`;
+  after two rounds, ask the user.
+- Every delegation brief states: the goal in one sentence, essential context, the
+  repository or files allowed (and forbidden), what to return and in what format, and
+  the definition of done. Subagents do not see the conversation.
 - Delegation does not relax any shared rule: agents must not commit, push, create
   branches, open pull requests, or create issues without an explicit user command.
 - When changing an agent definition, keep its `description` aligned with this table.
