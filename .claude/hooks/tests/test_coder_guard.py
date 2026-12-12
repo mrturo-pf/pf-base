@@ -186,7 +186,10 @@ DOCUMENTED_COMMANDS = [
     "uv run pytest -q 2>&1 | tail -20",
     "python3 scripts/report.py > report.txt",
     "ls modules/pf-db 2>/dev/null",
-    "grep -rn 'Decimal' src",
+    "rg -n 'Decimal' src",
+    "cat .env.example",
+    "cat modules/pf-db/.env.example",
+    "git diff --stat -- src",
     "find . -name '*.py' -exec grep -l Decimal {} +",
     "sed -i s/a/b/ src/app.py",
     "cp src/a.py src/b.py",
@@ -378,3 +381,74 @@ def test_bash_blocks_without_project_dir(workspace):
 
 def test_bash_blocks_missing_command(workspace):
     assert run_guard("Bash", {}, workspace) == 2
+
+
+# --- credential reads (Bash) -------------------------------------------------
+
+CREDENTIAL_BLOCKED = [
+    ("cat .env", "credential"),
+    ("cat modules/pf-svc-income/.env", "credential"),
+    ("cat secrets/prod.env", "credential"),
+    ("git show HEAD:.env", "credential"),
+    ("git -C ../pf-db show HEAD:.env", "credential"),
+    ("rg --hidden KEY .", "hidden or ignored"),
+    ("rg -n KEY -g '*.py' src", "credential"),
+    ("diff -r a b", "recursive diff"),
+    ("cat < .env", "credential"),
+    ("sh -c 'cat .env'", "credential"),
+    ("cat ~/.aws/credentials", "credential"),
+    ("grep X .e*", "credential"),
+    ("grep -rn TOKEN .", "recursive grep"),
+    ("grep -R TOKEN src", "recursive grep"),
+    ("grep --recursive TOKEN .", "recursive grep"),
+    ("grep -d recurse TOKEN .", "recursive grep"),
+    ("grep --directories recurse TOKEN .", "recursive grep"),
+    ("egrep -r TOKEN .", "recursive grep"),
+    ("fgrep -r TOKEN .", "recursive grep"),
+    ("rgrep TOKEN .", "recursive grep"),
+    ("grep --recurs TOKEN .", "recursive grep"),
+    ("grep --directories=rec TOKEN .", "recursive grep"),
+    ("ugrep -r TOKEN .", "recursive grep"),
+    ("git diff --no-index a b", "--no-index"),
+    ("git grep --no-index TOKEN .", "--no-index"),
+]
+
+# Allowed twins: each block above has a neighbour that must keep working, so the
+# discriminator is the rule and not the command word.
+CREDENTIAL_ALLOWED = [
+    "grep -n TOKEN src/app.py",
+    "grep -n 'a.*b' src/app.py",
+    "egrep -n 'a|b' src/app.py",
+    "git diff --stat -- src",
+    "git grep TOKEN -- src",
+    "diff a.txt b.txt",
+    "rg -n KEY src",
+    "cat .env.example",
+]
+
+
+def run_guard_stderr(command, root):
+    result = subprocess.run(
+        [sys.executable, "-I", str(HOOK)],
+        input=json.dumps({
+            "tool_name": "Bash",
+            "tool_input": {"command": command},
+            "cwd": str(root / "modules/pf-svc-income"),
+        }),
+        capture_output=True,
+        text=True,
+        env={"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(root)},
+    )
+    return result.returncode, result.stderr
+
+
+@pytest.mark.parametrize(("command", "reason"), CREDENTIAL_BLOCKED)
+def test_bash_blocks_credential_reads_with_the_specific_reason(workspace, command, reason):
+    # The reason must be this rule, not another one (a refusal for any reason proves nothing).
+    code, stderr = run_guard_stderr(command, workspace)
+    assert code == 2 and reason in stderr, stderr
+
+
+@pytest.mark.parametrize("command", CREDENTIAL_ALLOWED)
+def test_bash_keeps_credential_twins_working(workspace, command):
+    assert run_guard_stderr(command, workspace)[0] == 0
