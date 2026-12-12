@@ -1,0 +1,380 @@
+"""Tests for .claude/hooks/coder_guard.py.
+
+The hook runs as a subprocess with the JSON payload Claude Code sends, so the tests
+prove the exit code the agent would see.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HOOK = Path(__file__).resolve().parent.parent / "coder_guard.py"
+
+
+@pytest.fixture
+def workspace(tmp_path):
+    root = tmp_path / "pf"
+    for directory in (
+        "modules/pf-svc-income/src",
+        "modules/pf-svc-income/tests",
+        "modules/pf-db/alembic",
+        ".claude/hooks",
+        ".claude/agents",
+        "improvements/records/IMP-1",
+        "postman",
+        "docs",
+    ):
+        (root / directory).mkdir(parents=True)
+    (root / "modules/pf-svc-income/link_to_claude").symlink_to(root / ".claude")
+    (root / "modules/pf-svc-income/link_to_records").symlink_to(root / "improvements/records")
+    return root
+
+
+def run_guard(tool: str, tool_input: dict, root: Path | None, cwd: Path | None = None) -> int:
+    payload = {"tool_name": tool, "tool_input": tool_input}
+    if cwd is not None:
+        payload["cwd"] = str(cwd)
+    env = {"PATH": os.environ["PATH"]}
+    if root is not None:
+        env["CLAUDE_PROJECT_DIR"] = str(root)
+    result = subprocess.run(
+        [sys.executable, "-I", str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    return result.returncode
+
+
+def bash(command: str, workspace: Path) -> int:
+    return run_guard("Bash", {"command": command}, workspace, workspace / "modules/pf-svc-income")
+
+
+# --- Edit/Write -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("tool", ["Edit", "Write"])
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "modules/pf-svc-income/src/app.py",
+        "modules/pf-svc-income/tests/test_app.py",
+        "modules/pf-db/alembic/versions/0005_x.py",
+        "postman/pf-ecosystem.postman_collection.json",
+        "improvements/workflow.md",
+        "docs/agents/verification-discipline.md",
+        "AGENTS.md",
+    ],
+)
+def test_edit_allows_workspace_files(workspace, tool, relative):
+    assert run_guard(tool, {"file_path": str(workspace / relative)}, workspace) == 0
+
+
+def test_edit_allows_relative_path_from_cwd(workspace):
+    cwd = workspace / "modules/pf-svc-income"
+    assert run_guard("Edit", {"file_path": "src/app.py"}, workspace, cwd) == 0
+
+
+@pytest.mark.parametrize("tool", ["Edit", "Write"])
+@pytest.mark.parametrize(
+    "relative",
+    [
+        ".claude/agents/pf-coder.md",
+        ".claude/hooks/coder_guard.py",
+        ".claude/settings.json",
+        "improvements/records/IMP-1/plan.md",
+        "improvements/records/IMP-2/brief.md",
+        "modules/pf-svc-income/link_to_claude/hooks/x.py",
+        "modules/pf-svc-income/link_to_records/IMP-1/plan.md",
+        "modules/pf-svc-income/src/../../../.claude/x",
+        "modules/pf-svc-income/.git/hooks/pre-commit",
+    ],
+)
+def test_edit_blocks_protected_paths(workspace, tool, relative):
+    assert run_guard(tool, {"file_path": str(workspace / relative)}, workspace) == 2
+
+
+@pytest.mark.parametrize("path", ["/etc/hosts", "../gcp-scheduler-runner/job.yaml", "~/.zshrc"])
+def test_edit_blocks_outside_workspace(workspace, path):
+    assert run_guard("Write", {"file_path": path}, workspace) == 2
+
+
+def test_edit_blocks_sibling_with_workspace_prefix(workspace, tmp_path):
+    sibling = tmp_path / "pf-evil/file.py"
+    assert run_guard("Write", {"file_path": str(sibling)}, workspace) == 2
+
+
+def test_edit_blocks_without_project_dir(workspace):
+    path = workspace / "modules/pf-svc-income/src/app.py"
+    assert run_guard("Edit", {"file_path": str(path)}, None) == 2
+
+
+def test_blocks_missing_file_path_and_unknown_tool(workspace):
+    assert run_guard("Edit", {}, workspace) == 2
+    assert run_guard("Read", {"file_path": str(workspace / "AGENTS.md")}, workspace) == 2
+
+
+def test_blocks_unreadable_input():
+    result = subprocess.run(
+        [sys.executable, "-I", str(HOOK)], input="not json", capture_output=True, text=True
+    )
+    assert result.returncode == 2
+
+
+# --- Bash: documented validation commands stay allowed ----------------------
+
+DOCUMENTED_COMMANDS = [
+    # pf-svc-gateway-proxy
+    "uv sync --group dev",
+    "uv run uvicorn pf_svc_gateway_proxy.main:app --reload --port 8080",
+    "uv run ruff check src tests",
+    "uv run pytest -q",
+    # pf-svc-income, pf-svc-reference
+    "make install",
+    "make local-up",
+    "make check",
+    "make test",
+    "make lint",
+    # pf-svc-user
+    "make run",
+    "make lint && make dead-code && make typecheck && make test-cov",
+    "PF_SVC_USER_DATABASE_URL=postgresql+asyncpg://pf_db:pf_db@localhost:5432/pf_db make test",
+    # pf-svc-common
+    "python3 scripts/sync_deps.py",
+    "bash -n scripts/*.sh",
+    "python3 -m py_compile scripts/*.py",
+    "python3 -m unittest discover -s scripts/tests",
+    "python3 scripts/check_docs.py --root .",
+    # pf-sheets
+    "npm install",
+    "npx jest",
+    "npx eslint src tests",
+    "npm run lint",
+    "npm run test:coverage",
+    # pf-db
+    "make local-up-test",
+    "make migration-check",
+    "alembic current",
+    "alembic revision -m add_table",
+    # postman
+    "jq empty pf-ecosystem.postman_collection.json",
+    "jq empty pf-ecosystem.postman_environment.local.json",
+    "jq empty pf-ecosystem.postman_environment.gcp.json",
+    "git diff --check",
+    # improvements
+    "python3 scripts/validate-improvements.py --write-generated",
+    "python3 scripts/validate-improvements.py",
+    # Everyday work
+    "make -C ../pf-db check",
+    "env FOO=1 uv run pytest -q",
+    "time make test",
+    "uv run --project ../pf-svc-common pytest -q",
+    "git status --short",
+    "git diff --stat",
+    "git log --oneline -5",
+    "git add -A",
+    "git -C ../pf-db status",
+    "git checkout -- src/app.py",
+    "git restore src/app.py",
+    "cd ../pf-db && make check",
+    "ls x 2>/dev/null; ls y",
+    "uv run pytest -q > /dev/null 2>&1",
+    "uv run pytest -q 2>&1 | tail -20",
+    "python3 scripts/report.py > report.txt",
+    "ls modules/pf-db 2>/dev/null",
+    "grep -rn 'Decimal' src",
+    "find . -name '*.py' -exec grep -l Decimal {} +",
+    "sed -i s/a/b/ src/app.py",
+    "cp src/a.py src/b.py",
+    "clasp status",
+    "clasp pull",
+]
+
+
+@pytest.mark.parametrize("command", DOCUMENTED_COMMANDS)
+def test_bash_allows_documented_and_everyday_commands(workspace, command):
+    assert bash(command, workspace) == 0
+
+
+# --- Bash: blocked ----------------------------------------------------------
+
+BLOCKED_COMMANDS = [
+    # git operations that change history, branches, or remotes
+    "git commit -m x",
+    "git commit --amend --no-edit",
+    "git push",
+    "git push origin main",
+    "git branch feature",
+    "git branch -D old",
+    "git switch main",
+    "git switch -c feature",
+    "git checkout -b feature",
+    "git checkout -B feature main",
+    "git checkout main",
+    "git checkout --orphan x -- f",
+    "git checkout main --",
+    # reviewer round 2: expansion, hidden commands, cd, normalisation, whole-tree discard
+    "G=git; FOO=1 $G push",
+    "G=git; env $G push",
+    "G=git; nohup $G push",
+    "env -iS 'git push origin main'",
+    "env --split-str='gh pr create'",
+    "env -C / rm -rf tmp/x",
+    "echo 'git push' | sh",
+    "printf 'gh pr create' | bash",
+    "bash <<< 'git push'",
+    "find . -${NOPE}delete",
+    "cd / && rm -rf tmp/x",
+    "cd /etc && echo x > hosts",
+    "cp x improvements/./records/IMP-1/plan.md",
+    "cp x improvements//records/IMP-1/plan.md",
+    "cp x improvements/x/../records/IMP-1/plan.md",
+    "git grep --open=sh pat",
+    "git log --out=x.txt",
+    "git checkout -- .",
+    "git restore .",
+    "git rm -r .",
+    "PF_X_DATABASE_URL=postgresql://u@localhost/db?host=prod.neon.tech make test",
+    "git checkout -t origin/x --",
+    # wrappers and shell-built command names (reviewer round 1)
+    "env -S 'git push origin main'",
+    "env --split-string='gh pr create'",
+    "bash -o pipefail -c 'git push'",
+    "G=git; $G push",
+    "/usr/bin/g?t push",
+    "export PF_SVC_USER_DATABASE_URL=postgresql://u:p@prod.neon.tech/x && make test",
+    "make test DATABASE_URL=postgresql://u:p@prod.neon.tech/x",
+    "echo x > .Claude/hooks/x.py",
+    "cat IMPROVEMENTS/Records/x.md",
+    "git reset --hard HEAD~1",
+    "git rebase main",
+    "git merge feature",
+    "git tag v1.0.0",
+    "git stash",
+    "git stash pop",
+    "git config user.name x",
+    "git remote add origin https://example.com/x.git",
+    "git cherry-pick abc123",
+    "git pull",
+    "git fetch",
+    "git ci -m x",
+    "git",
+    "git diff --output=out.txt",
+    "git -c alias.x='!touch f' x",
+    "git -c core.pager=sh log",
+    "git --git-dir=/tmp/x log",
+    "git -C /tmp log",
+    "git -C .claude status",
+    # wrappers must not hide a blocked command
+    "env git commit -m x",
+    "command git push",
+    "nohup git push",
+    "time git push",
+    "FOO=1 git commit -m x",
+    "/usr/bin/git commit -m x",
+    "echo x | xargs git push",
+    "bash -c 'git commit -m x'",
+    "sh -c \"git push\"",
+    "bash -lc 'gh pr create'",
+    "eval git push",
+    "uv run gh pr create",
+    "npx clasp push",
+    "find . -exec git commit {} ;",
+    # cloud, database, and publishing tools
+    "gh pr create",
+    "gh issue create",
+    "gcloud run deploy",
+    "gsutil cp a gs://b/c",
+    "bq query 'select 1'",
+    "psql -c 'select 1'",
+    "docker exec db psql -U x",
+    "docker push image",
+    "sudo ls",
+    "npm publish",
+    "uv publish",
+    "clasp push",
+    "clasp deploy",
+    "clasp deploy -i abc",
+    "clasp version",
+    "clasp create",
+    "clasp login",
+    "make push ALIAS=exchange-rates",
+    "bash scripts/push-target.sh exchange-rates",
+    # migrations
+    "alembic upgrade head",
+    "alembic downgrade -1",
+    "alembic stamp head",
+    "python3 -m alembic upgrade head",
+    "uv run alembic upgrade head",
+    "make migrate",
+    "make rollback",
+    "make stamp",
+    "make local-up-real",
+    "make -C ../pf-db migrate",
+    # protected paths named as an argument
+    "cat .claude/agents/pf-coder.md",
+    "sed -i s/a/b/ .claude/hooks/coder_guard.py",
+    "cp x improvements/records/IMP-1/plan.md",
+    "mv a ../../.claude/x",
+    "ls improvements/records",
+    "git add .claude",
+    "echo hi > .claude/x",
+    "echo hi >> improvements/records/IMP-1/plan.md",
+    "echo hi > link_to_claude/x",
+    # shell constructs
+    "ls & touch x",
+    "ls &touch x",
+    "ls\ntouch x",
+    "echo $(touch x)",
+    "echo `touch x`",
+    "( touch x )",
+    "cat 'unterminated",
+    # outside the workspace
+    "cp a ../../../gcp-scheduler-runner/b",
+    "echo x > /etc/x",
+    "echo x > ../../../outside.txt",
+    "tee /etc/x",
+    "rm -rf /tmp/x",
+    "sed -i s/a/b/ /etc/hosts",
+    # environment
+    "DATABASE_URL=postgresql://u:p@ep-x.neon.tech/db make test",
+    "PF_SVC_USER_DATABASE_URL=postgresql+asyncpg://u:p@db.example.com/x make test",
+    "PATH=/tmp/evil make test",
+    "GIT_SSH_COMMAND=x ls",
+]
+
+
+@pytest.mark.parametrize("command", BLOCKED_COMMANDS)
+def test_bash_blocks_forbidden_commands(workspace, command):
+    assert bash(command, workspace) == 2
+
+
+def test_edit_blocks_protected_paths_case_insensitively(workspace):
+    for relative in (".Claude/hooks/x.py", "improvements/Records/IMP-1/plan.md"):
+        assert run_guard("Write", {"file_path": str(workspace / relative)}, workspace) == 2
+
+
+def test_blocks_nul_byte_instead_of_crashing(workspace):
+    assert run_guard("Edit", {"file_path": "src/a\u0000b.py"}, workspace) == 2
+
+
+def test_bash_blocks_when_cwd_is_protected(workspace):
+    cwd = workspace / "improvements/records/IMP-1"
+    assert run_guard("Bash", {"command": "ls"}, workspace, cwd) == 2
+    assert run_guard("Bash", {"command": "ls"}, workspace, workspace / ".claude") == 2
+
+
+def test_bash_blocks_when_cwd_is_outside_workspace(workspace, tmp_path):
+    assert run_guard("Bash", {"command": "ls"}, workspace, tmp_path) == 2
+
+
+def test_bash_blocks_without_project_dir(workspace):
+    assert run_guard("Bash", {"command": "ls"}, None) == 2
+
+
+def test_bash_blocks_missing_command(workspace):
+    assert run_guard("Bash", {}, workspace) == 2

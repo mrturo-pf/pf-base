@@ -174,22 +174,63 @@ inline when the request matches:
 | --- | --- | --- |
 | `pf-reader` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
 | `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, assess risks and trade-offs, or answer the design questions `pf-product-owner` and `pf-tech-lead` raise | read-only |
-| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository | read/write |
-| `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only (hook-enforced) | read/write (tests only) |
-| `pf-product-owner` | design every new improvement at intake together with `pf-tech-lead` (including its proposed Queue rank and roadmap position), approve or reject a Level M or L improvement at its product gates (recommendation before implementation, acceptance before release or close), and give a light product check to any design, decision, or finished change of lower level; judges value, scope, priority, cost, and acceptance, never design, technical soundness (`pf-tech-lead`), or code | read-only |
-| `pf-tech-lead` | design every new improvement at intake together with `pf-product-owner` (including its dependencies and its proposed Queue rank and roadmap position), approve or reject a Level M or L improvement at its technical gates (recommendation before implementation, technical acceptance before release or close), and give a light technical check to any design, decision, or finished change of lower level; judges architecture, ownership, security, data, reliability, validation evidence, rollout, and maintainability, never product value (`pf-product-owner`) or code | read-only |
-| `pf-reviewer` | independently review a change against ecosystem rules before it is considered done | read-only |
+| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/` and the `pf-improvements` documentation outside `records/`; never git history, remotes, cloud, applying migrations, or `.claude/` (hook-enforced) | read/write |
+| `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only and runs only read-only or documented test commands (hook-enforced) | read/write (tests only) |
+| `pf-product-owner` | define every new improvement at intake with `pf-tech-lead`, approve or reject a Level M or L improvement at its product gates, and give a light product check to lower-level work; judges value, scope, priority, cost, and acceptance; never design, technical soundness, code, or the approval itself | read-only, no shell |
+| `pf-tech-lead` | define every new improvement at intake with `pf-product-owner`, approve or reject a Level M or L improvement at its technical gates, and give a light technical check to lower-level work; judges architecture, ownership, security, data, reliability, validation, rollout, and maintainability; never product value, code, or the approval itself | read-only |
+| `pf-reviewer` | independently review a change against ecosystem rules before it is considered done, given the goal, the affected repositories, and the files the brief allows | read-only |
 
 Enforcement and setup:
 
-- `pf-tester` is limited to test files by `.claude/hooks/tests_only.py`. `pf-reader`,
-  `pf-thinker`, `pf-reviewer`, `pf-product-owner`, and `pf-tech-lead` are limited to
-  read-only shell commands by `.claude/hooks/readonly_bash.py`. Project-agent hooks
-  activate only after the user accepts the folder trust prompt.
+- Hooks live in `.claude/hooks/` and are declared in each agent's frontmatter:
+
+  | Hook | Agent (matcher) | Enforces |
+  | --- | --- | --- |
+  | `readonly_bash.py` | `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-tech-lead` (`Bash`) | read-only shell commands only (`git -C` only for paths inside the workspace) |
+  | `tests_only.py` | `pf-tester` (`Edit\|Write`) | edits only inside the test directories and a module-root `conftest.py`, after resolving symlinks; the one exception outside the workspace is `.py` files under the sibling `../gcp-scheduler-runner/test/` |
+  | `tester_bash.py` | `pf-tester` (`Bash`) | read-only commands plus the test and lint commands documented in the repositories (and the sibling runner's own tests, below `../gcp-scheduler-runner/test/`) |
+  | `coder_guard.py` | `pf-coder` (`Bash\|Edit\|Write`) | no git history or remote changes, cloud or database CLIs, migrations, or publishing; no `.claude/` or `improvements/records/`; no path outside the workspace |
+
+  `pf-product-owner` has no shell. `hook_shell.py` is a helper shared by the last two
+  hooks, not a hook. Hooks are a guard against accidents, not a sandbox: a test that
+  runs is arbitrary code, and no pre-run hook can stop it. The proposed post-run check is
+  in [`docs/agents/scope-check-proposal.md`](docs/agents/scope-check-proposal.md).
+- Project-agent hooks run only after the user accepts the folder trust prompt. Because
+  an inactive hook fails silently, every read-only agent that has a shell starts with a
+  sandbox probe (`touch /tmp/pf-sandbox-probe` must be rejected) and stops with
+  `SANDBOX INACTIVE` when it is not.
+- Run the hook tests with `python3 -m pytest -q .claude/hooks/tests`; when `pytest` is not
+  installed, use `uv run --no-project --with pytest python -m pytest -q .claude/hooks/tests`.
+  Change a hook and its tests together.
+- Outside the workspace root, `pf-tester` may only edit and run the tests below `../gcp-scheduler-runner/test/` (an owner-approved exception); no other agent writes outside it.
 - Subagents cannot call other agents. When one needs exploration or a design, it returns
-  a request and the main session runs the other agent and re-invokes it (see Rules).
+  a request and the main session runs the other agent and re-invokes it (see
+  [Reviewer protocol](#reviewer-protocol)).
 - Start Claude Code from the workspace root (`pf/`). Project agents and their hook paths
   resolve from there; a session opened inside `modules/<repo>` does not see them.
+- `docs/agents/verification-discipline.md` is the shared list of failures that have
+  already happened here; `pf-tech-lead` applies it at every gate and `pf-reviewer` checks
+  the ones a diff can show. It lives outside `.claude/agents/` because Claude Code treats
+  every Markdown file in that folder as an agent.
+
+### Change levels
+
+This is the single definition of the levels; agent definitions refer to it and do not
+restate it.
+
+| Level | Definition |
+| --- | --- |
+| S | One repository, no Level L trigger, no design needed, and no change to a money or rate calculation |
+| M | One repository, no Level L trigger, and a design is needed before implementation; a change to a money or rate calculation is at least Level M, even when it fixes a documented defect |
+| L | Any of: a database schema change; a change to a public HTTP or integration contract; a security control (authentication, authorization, a trust boundary, secret handling); a destructive or irreversible operation; a user-visible behavior change, other than fixing a defect against behavior the repository already documents (the brief cites it as `path:line`); more than one repository |
+
+A change that triggers any Level L item is Level L regardless of its size. A reviewer who
+finds that a lower-level change triggers one says so, and the user re-levels it.
+
+A Level S change is **trivial**, and may skip `pf-reviewer`, only when it consists
+exclusively of the categories that need no artificial tests in the last bullet of
+[Shared rules](#shared-rules): documentation-only, formatting-only, mechanical refactors,
+and generated files.
 
 ### Standard flow by change type
 
@@ -203,13 +244,10 @@ a finished change, `pf-tech-lead` first and then `pf-product-owner`.
 | --- | --- |
 | Question or exploration | `pf-reader` |
 | New improvement registered in `pf-improvements` (any level), before its Issue and artifacts | `pf-product-owner` then `pf-tech-lead` design it together (intake review), with `pf-thinker` and `pf-reader` when they need depth or exploration; they propose its Queue rank and roadmap position; user approves and records |
-| Level S: one repository, no contract, schema, or behavior-contract impact | `pf-coder`, then `pf-reviewer` unless the change is trivial, then `pf-tech-lead` and `pf-product-owner` (light checks) |
-| Level M: one repository, needs a design | After its intake review: `pf-thinker` (recommendation), `pf-product-owner` (recommendation gate), `pf-tech-lead` (technical recommendation gate), user approval, `pf-tester` (contract or acceptance tests first), `pf-coder`, `pf-reviewer`, `pf-tech-lead` (technical acceptance gate), `pf-product-owner` (acceptance gate), user closes |
-| Level L: schema, public contract, security, or several repositories | After its intake review, as Level M, with `pf-reader` first when there is uncertainty, and one `pf-coder` per repository in dependency order (schema before consumers) |
+| Level S (see [Change levels](#change-levels)) | `pf-coder`, then `pf-reviewer` unless the change is trivial, then `pf-tech-lead` and `pf-product-owner` (light checks) |
+| Level M | After its intake review: `pf-thinker` (recommendation), `pf-product-owner` (recommendation gate), `pf-tech-lead` (technical recommendation gate), user approval, `pf-tester` (contract or acceptance tests first), `pf-coder`, `pf-reviewer`, `pf-tech-lead` (technical acceptance gate), `pf-product-owner` (acceptance gate), user closes |
+| Level L | After its intake review, as Level M, with `pf-reader` first when there is uncertainty, and one `pf-coder` per repository in dependency order (schema before consumers); when an HTTP contract changes, one more `pf-coder` for `postman/` after the repository that owns the contract |
 | Routine work outside an improvement | `pf-coder`, `pf-reviewer`, `pf-tech-lead` and `pf-product-owner` (light checks); add `pf-thinker` only when the change crosses repositories or contracts, and then `pf-product-owner` and `pf-tech-lead` check its plan before `pf-coder` starts |
-
-A change that crosses a public contract, schema, repository boundary, or destructive
-operation is Level L regardless of its size.
 
 ### Handoffs
 
@@ -220,8 +258,31 @@ operation is Level L regardless of its size.
 | `pf-product-owner` | the improvement artifacts (brief, recommendation, plan, evidence), never the conversation; at intake, the idea, its evidence, and the current index, roadmap, and Queue rank | verdict, then value, scope, priority, cost, acceptance, conditions; at intake, the **Intake proposal** | `Product-review:` in the recommendation metadata; the acceptance verdict in the plan's change log; the intake proposal in the session until the user approves it |
 | `pf-tech-lead` | the improvement artifacts (brief, recommendation, plan, evidence) and the `pf-reviewer` summaries, never the conversation; evidence about deployed state must be in the artifacts; at intake, the product owner's **Intake proposal** | verdict, then architecture, security, data, reliability, validation, rollout and rollback, debt, conditions; at intake, its part of the **Intake proposal** (level, dependencies, order, rank and position) | `Tech-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
 | `pf-tester` | the behavior or contract to prove and the target repository | tests added, validation output, failures found | the repository's test files; failures reported to the user and `pf-coder` |
-| `pf-coder` | one repository's steps, allowed files, and definition of done | changed files per repository, validation output, unrequested decisions | the working tree; the plan's change log for improvements |
-| `pf-reviewer` | the goal and affected repositories, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
+| `pf-coder` | one repository's steps, allowed files, and definition of done | changed files per repository with `git diff --stat`, validation output, unrequested decisions | the working tree; for improvements, the main session writes the plan's change log from this report (`pf-coder` never edits `improvements/records/`) |
+| `pf-reviewer` | the goal, the declared level, the affected repositories, and the list of files the brief allows, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
+
+### Reviewer protocol
+
+`pf-thinker`, `pf-product-owner`, and `pf-tech-lead` cannot call other agents. When they
+need exploration or a design they return one of these blocks, and the main session runs
+the other agent and re-invokes them with the answer. They may send both in one reply;
+ask for everything needed at once to save rounds.
+
+- **Request for pf-reader.** The question; the repositories to look in; the evidence
+  needed (`path:line`). The main session runs `pf-reader` (in parallel for independent
+  questions) and passes the findings back. Without them, the requester delivers only a
+  provisional result and marks what depends on them.
+- **Question for pf-thinker.** The one question; the context it needs (artifact paths,
+  `path:line`); the options already seen; what answer would let the requester decide.
+  `pf-product-owner` and `pf-tech-lead` return it together with a `NEEDS INFORMATION`
+  verdict. `pf-thinker` answers that question only, with the options, one recommendation,
+  and what it could not verify; it does not widen the scope and it does not decide. The
+  requester judges the answer as any other design. After two rounds without resolution,
+  the point goes to the user.
+
+Reading rule for all three: read directly only the artifacts under review, `AGENTS.md`
+files, and specific `path:line` ranges. `pf-reader` is a light model, so treat its
+findings as leads and confirm yourself the lines that decide a verdict or block a gate.
 
 ### Parallelism
 
@@ -246,8 +307,7 @@ operation is Level L regardless of its size.
   changed to pass.
 - A reviewer's `NEEDS INFORMATION` goes to the user when the missing piece is a fact or
   decision only the owner has. When it carries a **Question for pf-thinker** (a design
-  doubt), the main session passes the question to `pf-thinker` and re-invokes the reviewer
-  with the answer, for at most two rounds; then it goes to the user.
+  doubt), follow the [Reviewer protocol](#reviewer-protocol).
 - For `pf-product-owner` and `pf-tech-lead` alike, `NOT APPROVED` stops the flow until the
   user decides, and `APPROVED WITH CONDITIONS` requires each condition to be resolved, or
   explicitly overridden by the user, before implementation. The tech lead marks its
@@ -265,13 +325,8 @@ operation is Level L regardless of its size.
   rounds, never in parallel), with `pf-thinker` and `pf-reader` when they ask. They always
   propose the item's Queue rank and roadmap position; the user approves and records both,
   and the roadmap and the Project are updated together.
-- Prefer `pf-reader` for broad exploration so the main context stays small.
-  `pf-thinker`, `pf-product-owner`, and `pf-tech-lead` delegate broad reading to it: they
-  cannot call agents, so they return a **Request for pf-reader** and the main session runs
-  the reader (in parallel for independent questions) and re-invokes them with the
-  findings. They read directly only the artifacts under review, `AGENTS.md` files, and
-  specific `path:line` ranges, and they confirm the lines that decide a verdict
-  themselves, because `pf-reader` is a light model.
+- Prefer `pf-reader` for broad exploration so the main context stays small; the
+  [Reviewer protocol](#reviewer-protocol) defines how the agents that cannot call it ask.
 - Every `pf-thinker` plan is read against the `pf-product-owner` and `pf-tech-lead` criteria
   (self-check in its output) before it goes to them; the self-check is not an approval.
 - Review the `pf-thinker` plan with the user when it affects contracts or ownership
