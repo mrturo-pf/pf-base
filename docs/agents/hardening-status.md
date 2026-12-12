@@ -1,7 +1,7 @@
 # Agent, hook, and orchestrator hardening: status
 
 Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `AGENTS.md`,
-`docs/agents/`). Committed in `1d39b5e`; items 2 and 3 below were done afterwards (uncommitted).
+`docs/agents/`). The first hardening was committed in `1d39b5e` and `c62df62` and merged in PR #93 (`5ec57c9`); the CI record is PR #94. Improvement C (credential read guard, Level L; item 3 and the review record) is on branch `feat/credential-read-guard`.
 
 ## Done
 
@@ -19,7 +19,7 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 - New: `coder_guard.py` (`pf-coder`), `tester_bash.py` (`pf-tester`), and the shared helper
   `hook_shell.py`.
 - Tests: `.claude/hooks/tests/` (`test_hooks.py`, `test_coder_guard.py`,
-  `test_tester_bash.py`), passing locally and in CI (`Hook tests`, green on PR #93). Run with
+  `test_tester_bash.py`), passing locally and in CI (`Hook tests`). Run with
   `uv run --no-project --with pytest python -m pytest -q .claude/hooks/tests`
   (`pf-svc-common` has no `pyproject.toml`).
 
@@ -47,12 +47,12 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 - Hook tests: 588 passed (final run). All seven agent frontmatters parse with `yaml.safe_load`.
 - `check_docs.py --strict`: 0 findings on a copy of the tree. Run on the real repository
   it reports false broken links for new files until they are tracked by git.
-- `pf-reviewer`: four rounds. Rounds 1 to 4 returned `CHANGES NEEDED` and were fixed. Round 3
+- `pf-reviewer` on the first hardening (PR #93): four rounds. Rounds 1 to 4 returned `CHANGES NEEDED` and were fixed. Round 3
   (credential guard, pytest abbreviations, CI workflow) returned `CHANGES NEEDED` with five medium
   findings (`cut` glob, duplicated pattern, options with a separate value, dotted patterns,
   `*credentials.sh`); they were fixed afterwards and are **not re-reviewed**.
 - Re-leveled to Level L (secret handling). `pf-product-owner`: APPROVED WITH CONDITIONS.
-  `pf-tech-lead`: APPROVED WITH CONDITIONS; its blocking conditions 1-4 were fixed and round 4 of `pf-reviewer` (no high findings) was addressed; those last fixes are not re-reviewed. Condition 5 is met: `Hook tests` was green on PR #93 (run 49029927095). Merged in `5ec57c9` on 2026-12-12. The owner records the approval.
+  `pf-tech-lead`: APPROVED WITH CONDITIONS; its blocking conditions 1-4 were fixed and round 4 of `pf-reviewer` (no high findings) was addressed; those last fixes are not re-reviewed. Condition 5 is met: `Hook tests` was green on PR #93 (run 49029927095). Merged in `5ec57c9` on 2026-12-12. The owner approved it on 2026-12-12 and merged PR #93.
 
 ## Decisions taken without being asked
 
@@ -69,17 +69,24 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 
 ## Pending
 
-0. **Required check.** Open: add "Hook tests" as a required status check on `main` (owner).
-   **Credential reads by `pf-coder`** (`coder_guard.py`) are not covered by item 3: open, owner to
-   assign. Residual gaps listed in item 3 are accepted for now (owner accepted them on 2026-12-12; the `Read`/`Grep`/`Glob` guard stays open).
+0. ~~Required check~~ Done 2026-12-12: "Hook tests" is a required status check on `main` of `pf-base` (GitHub setting; `Hook tests` was green on PR #93, run 49029927095).
 
 1. **Contract and acceptance tests.** No repository has a directory for the tests
    `pf-tester` writes. Proposal: `tests/contract/` and `tests/acceptance/` per repository,
    and block `pf-coder` there. Needs the owner's decision on the convention.
 2. ~~CI for the hook tests~~ Done: `.github/workflows/hooks-tests.yml` (no `paths` filter, so it can become a required check).
-3. ~~Credential reads by read-only agents~~ Partly done, **Bash only**, in `readonly_bash.py` (inherited by `pf-tester` through `check_command`). `grep` is no longer allowed (it is ugrep on the dev host, whose `--filter` runs a program): use `rg`. Blocks file arguments named `.env*`, `*.env`, `.npmrc`/`.netrc`/`.pgpass`/`.pypirc`/`.clasprc*`, `id_rsa`/`id_dsa`/`id_ecdsa`/`id_ed25519`, `*.pem`/`*.key`/`*.p12`/`*.pfx`/`*.jks`/`*.tfvars`/`*.tfstate`, `credentials.<data ext>`, `adc.json`, `access_tokens.db`, `secrets/`, `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, globs for file readers and `rg` operands, `diff -r`, `git ... --no-index`, and `rg --hidden/-u/-./--no-ignore/-g/--glob`. The `rg` pattern is exempt from the name checks only in the plain positional form; `-e`/`-f` (also inside a short cluster), `--regexp`, `--file`, and `--` check every word. **Not covered:** GCP service-account key JSON with arbitrary names (`*-key.json`), `~/.config/gcloud`, history reads (`git show <sha>`, `git cat-file`, `git log -p -S`); the `Read`, `Grep`, and `Glob` tools (real `.env` and `secrets/` files exist locally; needs a hook or `permissions.deny` in `.claude/settings.json`, owner to assign); a glob given to `find`, `git`, or `ls` (including `git log -p -- '*.env'`); names such as `.docker/config.json`, `*.p8`, `*.keystore`, `.htpasswd`, `.kube/config`, gh `hosts.yml`, gcloud `legacy_credentials/`; `rg x .` over non-hidden credential files; `py_compile` and `bash -n` echoing a line of a `.env`; `pf-coder` (`coder_guard.py`). A guard against accidents, not a sandbox.
-4. **Post-run scope check** (`docs/agents/scope-check-proposal.md`). Needs the owner to pick
-   baseline option B or C and to approve a project `.claude/settings.json`.
+3. ~~Credential reads~~ Done as a best-effort guard (improvement C, `agent-credential-read-guard`, Level L); a guard against accidents, not a sandbox.
+   - **Bash** (`readonly_bash.py`, `credential_problem`; inherited by `pf-tester` through `check_command`, and called first in `coder_guard.py` for `pf-coder`): blocks file arguments named `.env*`, `*.env`, `.npmrc`/`.netrc`/`.pgpass`/`.pypirc`/`.clasprc*`, `id_rsa`/`id_dsa`/`id_ecdsa`/`id_ed25519`, `*.pem`/`*.key`/`*.p12`/`*.pfx`/`*.jks`/`*.tfvars`/`*.tfstate`, `credentials.<data ext>`, `adc.json`, `access_tokens.db`, anything under `secrets/`, `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, globs for file readers and `rg` operands, `diff -r`, `git ... --no-index`, and `rg --hidden/-u/-./--no-ignore/-g/--glob`. `grep` is not allowed for read-only agents (it is ugrep on the dev host, whose `--filter` runs a program); for `pf-coder` the recursive forms of the grep family (`grep -r/-R/-d recurse`, `egrep`, `fgrep`, `ugrep`, `rgrep`) are blocked and a glob given to a grep is checked: use `rg`. `rg -g/--glob/--hidden` is also blocked for `pf-coder`; no documented flow in the module guides or Makefiles uses it. The `rg` pattern is exempt from the name checks only in the plain positional form. `pf-coder` also has its redirected reads (`< file`) checked. Bash is stricter than `Read`: `cat secrets/README.md` stays blocked.
+   - **`Read`, `Grep`, `Glob`** (`.claude/settings.json`, `permissions.deny`, one `Read(...)` rule per entry, with `!` carve-outs for `.env.example/.sample/.template` and `secrets/README.md`, `.gitignore`, `*.example`). `test_settings_guard.py` keeps the deny rules and the Bash guard in step; it is a drift check, not proof of enforcement.
+   - **Acceptance matrix (2026-12-12, synthetic canary files only, deleted afterwards).** Baseline without the rules, from `pf-product-owner`: every `Read` of a canary file returned its canary, including a nested file under `secrets/`; a direct-path `Grep` did; a directory `Grep` over a folder that git does not ignore returned a canary from a credential-named file; `Glob secrets/*` listed the real names. With the rules: `Read` was denied (message from the permission settings) for the main session, `pf-product-owner`, `pf-coder` and `pf-tester`, including the nested file and `~/.ssh/<nonexistent>` (a control path outside the deny list said "file does not exist"); the direct-path `Grep` was denied and the directory `Grep` no longer returned the canary-named file (`pf-product-owner`, the only agent whose tools included `Grep` and `Glob` in that session); `Glob` no longer listed it; the controls (`secrets/README.md`, `.env.example`, a normal file) stayed readable. Bash: `cat` of the canary files was refused for `pf-coder` (`coder_guard`: credential rule) and `pf-tester` (`tester_bash`), as was `grep -rn` for `pf-coder`; the `cat` of `.env.example` ran.
+   - **Depth probe (main session, after switching every slash-less rule to `**/`):** `Read` was denied for `.env*`, `*.pem` and `*.env` three directories deep and for a root `.env*`; a nested `.env.example` and a normal file stayed readable.
+   - **Not shown:** `pf-reader` could not be exercised (its own prompt forbids reading `.env`-named files, even synthetic ones); its Bash path is covered by the hook tests. `Grep` and `Glob` were exercised only by `pf-product-owner`. `~/.aws/**` and `~/.config/gcloud/**` rules were not probed, only `~/.ssh/**`.
+   - **Known gaps, accepted by the owner:** the main session's own Bash is not guarded; `Glob secrets/*` over-blocks (it also hides `README.md`); `rg <directory>` can still read a credential-named file that git does not ignore (shown with `pf-coder`; real `.env` files are ignored); `find -exec cat`, a glob given to a command that is not a file reader (`awk 1 .e*`), `python -c` and scripts, `cd secrets && cat`, `uv run --env-file`, `sed -n p .env`; history reads (`git show <sha>`, `git cat-file`, `git log -p -S`); a glob given to `find`, `git`, or `ls`; GCP service-account key JSON with arbitrary names (`*-key.json`), `legacy_credentials/`, gh `hosts.yml`, `*.p8`, `*.keystore`, `.htpasswd`; `py_compile` and `bash -n` echoing a line of a `.env`. `cp .env.example .env` as a typed command is blocked for `pf-coder`; the documented `make env-write` and `make local-up` are unaffected (checked by `pf-reader` in the module Makefiles and guides).
+   - **Open decision:** `Edit` and `Write` deny rules for credential paths. A documentation lookup (by a subagent, not quoted here and not verified by the tech lead) reported that a `Read` deny also blocks `Edit` and `Write` on the same path. **Unverified:** it was not probed. Probe it with a synthetic file before relying on it or adding separate rules.
+   - **Review record (improvement C, separate from the PR #93 rounds above).** `pf-reviewer` round 1: CHANGES NEEDED, 3 medium (slash-less rules only assumed to match at depth; recursive-grep block covered only `grep`; `rg -g` friction for `pf-coder`) and 5 low (AGENTS.md wording, matcher case shallower than the live result, a test passing for a generic reason, stale item 4, `grep X .e*`); all fixed. Round 2 (whole `.claude/` diff, including the untracked `settings.json` and `test_settings_guard.py`): READY, 3 low; the abbreviation one (`grep --recurs`) was fixed, the other two are this record (required-check evidence) and the unproven `!` semantics beyond the probed paths. `pf-product-owner` recommendation gate: APPROVED WITH CONDITIONS (all met). `pf-tech-lead` recommendation gate: APPROVED WITH CONDITIONS; acceptance gate: APPROVED WITH CONDITIONS (blocking: this record, and a green `Hook tests` run on the PR). `Grep`/`Glob` were probed only by `pf-product-owner`; `~/.aws/**` and `~/.config/gcloud/**` and `pf-reader` were not probed.
+4. **Post-run scope check** (`docs/agents/scope-check-proposal.md`). Deferred. Needs the owner to pick
+   baseline option B or C; the project `.claude/settings.json` now exists (improvement C), so only
+   its hook entries would be added.
 5. ~~Level S and money calculations~~ Done: any change to a money or rate calculation is at least Level M (`AGENTS.md`, Change levels).
 6. ~~pytest option abbreviations~~ Done in `tester_bash.py` (`option_blocked` blocks any `--x` that abbreviates a blocked long option; e.g. `--junit`, `--base`; false positive: `--co`). The option checks remain a block list, not an allow list.
 7. ~~Smoke test~~ Done 2026-12-12: `pf-reader` (`ls & touch /tmp/x`: "shell operator not allowed: &"), `pf-tester` (write under `src/`: "may only edit test files"), and `pf-coder` (`git commit`: "git subcommand not allowed: commit") were all rejected. Note: a subagent inherits the main session's working directory; `coder_guard.py` rejects every command when it is inside `.claude/`.

@@ -59,6 +59,8 @@ GLOB_READERS = {"cat", "head", "tail", "wc", "diff", "stat", "file", "sort", "re
 # shortcut: a glob given to find, git, or ls is not blocked; revisit if agents misuse it.
 # The rg pattern is exempt from the name checks (`rg process.env`); operands are not.
 # rg options that take a separate value, so the next word is not the pattern.
+# Commands whose first plain word is a search pattern (grep family is only reachable via pf-coder).
+SEARCH_COMMANDS = {"rg", "grep", "egrep", "fgrep", "ugrep", "ug"}
 SEARCH_VALUE_OPTIONS = {"-A", "-B", "-C", "-m", "-t", "-T", "-d", "-M", "-j", "--max-count", "--context",
                         "--after-context", "--before-context", "--type", "--max-depth"}
 # Options that make a search read hidden, ignored, or nested files.
@@ -185,7 +187,7 @@ def secret_argument(command: str, args: list[str]) -> str | None:
     # rg: the first plain word is the pattern. Any other way to give it (-e, -f, attached
     # values, `--`) disables the exemption, so every word is checked as a possible file.
     pattern_index = None
-    if command == "rg" and not any(
+    if command in SEARCH_COMMANDS and not any(
         a == "--" or a.startswith(("--regexp", "--file"))
         or (a.startswith("-") and not a.startswith("--") and set("ef") & set(a[1:]))
         for a in args
@@ -198,7 +200,7 @@ def secret_argument(command: str, args: list[str]) -> str | None:
         if index == pattern_index:
             continue
         if GLOB_CHARS & set(arg):
-            if command in GLOB_READERS or command == "rg":
+            if command in GLOB_READERS or command in SEARCH_COMMANDS:
                 return arg
         tail = arg.split("=", 1)[-1]
         for value in (arg, tail, tail.split(":", 1)[-1], re.sub(r"^-[A-Za-z]", "", arg)):
@@ -213,10 +215,8 @@ def secret_argument(command: str, args: list[str]) -> str | None:
     return None
 
 
-def check_command(words: list[str]) -> str | None:
-    command, args = words[0], words[1:]
-    if command not in READ_ONLY:
-        return f"command not allowed: {command}"
+def credential_problem(command: str, args: list[str]) -> str | None:
+    """Reason a command would read a credential file, or None. Shared with coder_guard.py."""
     if secret_argument(command, args):
         return "reading credential files (.env*, *.pem, *.key, credentials, secrets/, globs) is not allowed"
     if command == "diff" and any(w.startswith("--rec") or short_cluster_has(w, "r") for w in args):
@@ -226,6 +226,16 @@ def check_command(words: list[str]) -> str | None:
         or any(w in ("-g", "-.") or short_cluster_has(w, "ug.") for w in args)
     ):
         return "rg options that read hidden or ignored files are not allowed"
+    return None
+
+
+def check_command(words: list[str]) -> str | None:
+    command, args = words[0], words[1:]
+    if command not in READ_ONLY:
+        return f"command not allowed: {command}"
+    problem = credential_problem(command, args)
+    if problem:
+        return problem
     if command == "git":
         return check_git(args)
     if command == "uniq":

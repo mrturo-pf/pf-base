@@ -189,10 +189,12 @@ Enforcement and setup:
   | `readonly_bash.py` | `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-tech-lead` (`Bash`) | read-only shell commands only (`git -C` only for paths inside the workspace) |
   | `tests_only.py` | `pf-tester` (`Edit\|Write`) | edits only inside the test directories and a module-root `conftest.py`, after resolving symlinks; the one exception outside the workspace is `.py` files under the sibling `../gcp-scheduler-runner/test/` |
   | `tester_bash.py` | `pf-tester` (`Bash`) | read-only commands plus the test and lint commands documented in the repositories (and the sibling runner's own tests, below `../gcp-scheduler-runner/test/`) |
-  | `coder_guard.py` | `pf-coder` (`Bash\|Edit\|Write`) | no git history or remote changes, cloud or database CLIs, migrations, or publishing; no `.claude/` or `improvements/records/`; no path outside the workspace |
+  | `coder_guard.py` | `pf-coder` (`Bash\|Edit\|Write`) | no git history or remote changes, cloud or database CLIs, migrations, or publishing; no `.claude/` or `improvements/records/`; no path outside the workspace; no reads of credential files |
+  | `.claude/settings.json` | every agent and the main session (`Read`, and best-effort `Grep` and `Glob`) | `permissions.deny` rules for credential files (`.env*`, `secrets/`, keys, `~/.ssh`, `~/.aws`, ...); kept in step with `readonly_bash.py` by `test_settings_guard.py` |
 
-  `pf-product-owner` has no shell. `hook_shell.py` is a helper shared by the last two
-  hooks, not a hook. Hooks are a guard against accidents, not a sandbox: a test that
+  `pf-product-owner` has no shell. `hook_shell.py` is a helper shared by `tester_bash.py` and
+  `coder_guard.py`, not a hook. Hooks and deny rules are a guard against accidents, not a
+  sandbox (the credential rules are best-effort for `Grep`, `Glob`, and Bash): a test that
   runs is arbitrary code, and no pre-run hook can stop it. The proposed post-run check is
   in [`docs/agents/scope-check-proposal.md`](docs/agents/scope-check-proposal.md).
 - Project-agent hooks run only after the user accepts the folder trust prompt. Because

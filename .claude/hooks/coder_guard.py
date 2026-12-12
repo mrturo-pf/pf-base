@@ -61,6 +61,7 @@ try:  # an import error exits 1, which does not block: fail closed instead
     suspicious_command_word,
     unwrap,
   )
+  from readonly_bash import credential_problem  # noqa: E402
 except Exception as import_error:
     print(f"coder_guard: cannot load helpers ({type(import_error).__name__}); blocking", file=sys.stderr)
     sys.exit(2)
@@ -80,7 +81,8 @@ GIT_ALLOWED = {
     "restore", "checkout", "check-ignore", "diff-tree", "show-ref", "version", "help",
 }
 GIT_GLOBAL_SAFE = {"--no-pager", "-P", "--no-optional-locks"}
-GIT_BLOCKED_PREFIXES = ("--output", "--open-files-in-pager")
+# --no-index reads any directory, ignoring .gitignore and the credential name checks.
+GIT_BLOCKED_PREFIXES = ("--output", "--open-files-in-pager", "--no-index")
 # Pathspecs that mean "the whole repository": they would discard other agents' work.
 WHOLE_TREE = {".", "./", "*", ":/", ":/*", ":(top)"}
 CLASP_ALLOWED = {"status", "pull", "deployments", "versions", "logs", "help"}
@@ -128,6 +130,8 @@ def check_git(args: list[str], root: str, base: str | None) -> str | None:
     rest = args[index + 1:]
     if subcommand not in GIT_ALLOWED:
         return f"git subcommand not allowed: {subcommand or '(none)'}"
+    if any(blocked_option(w, ("--no-index",)) for w in rest):
+        return "git --no-index reads outside git's ignore rules and is not allowed"
     if any(blocked_option(w, GIT_BLOCKED_PREFIXES) for w in rest) or (
         subcommand == "grep" and any(w == "-O" or short_cluster_has(w, "O") for w in rest)
     ):
@@ -157,10 +161,35 @@ def outside_workspace(word: str, root: str, base: str | None) -> bool:
     return path_problem(word, root, base, ()) is not None
 
 
+GREP_FAMILY = {"grep", "egrep", "fgrep", "ugrep", "ug", "rgrep"}
+
+
+def recursive_grep(command: str, args: list[str]) -> bool:
+    if command not in GREP_FAMILY:
+        return False
+    def long_recursive(word: str, following: str) -> bool:
+        # GNU grep accepts unambiguous abbreviations (`--rec`, `--directories=rec`).
+        name, _, value = word.partition("=")
+        value = value or following
+        return name.startswith(("--rec", "--dereference-r")) or (
+            len(name) >= 5 and "--directories".startswith(name) and "recurse".startswith(value) and bool(value)
+        )
+
+    return command == "rgrep" or any(
+        short_cluster_has(w, "rR") or (w == "-d" and nxt == "recurse") or long_recursive(w, nxt)
+        for w, nxt in zip(args, args[1:] + [""])
+    )
+
+
 def check_words(words: list[str], root: str, base: str | None) -> str | None:
     command, args = basename(words[0]), words[1:]
     if command in BLOCKED_COMMANDS:
         return f"{command} is not allowed"
+    problem = credential_problem(command, args)  # first: git and clasp return early below
+    if problem:
+        return problem
+    if recursive_grep(command, args):
+        return "recursive grep can read credential files (it ignores .gitignore); use rg"
     if command.startswith("python") and args[:2] == ["-m", "alembic"]:
         command, args = "alembic", args[2:]
     if command == "git":
@@ -196,6 +225,10 @@ def check_segment(segment: Segment, root: str, base: str | None, depth: int) -> 
         problem = path_problem(target, root, base, PROTECTED)
         if problem:
             return f"redirection target not allowed: {problem}"
+    for target in segment.read_targets:
+        problem = credential_problem("cat", [target])
+        if problem:
+            return problem
     unwrapped = unwrap(segment.words)
     if unwrapped.nested == [UNSUPPORTED]:
         return "a command that hides what it runs (env -S/-C, a shell reading stdin) is not allowed"

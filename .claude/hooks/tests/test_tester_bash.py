@@ -279,3 +279,18 @@ def test_tester_blocks_runner_commands_without_project_dir(tmp_path):
     py = str(runner / ".venv/bin/python")
     assert run_tester_bash(f"{py} -m pytest {runner / 'test'} -q") == 2
 
+
+
+def test_tester_names_the_credential_rule_as_the_reason():
+    # A refusal must say why; "command not allowed: cat" hid the real rule (and `cat` of a normal file works).
+    def reason(command):
+        result = subprocess.run(
+            [sys.executable, "-I", str(HOOK)],
+            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
+            capture_output=True, text=True, env={"PATH": os.environ["PATH"]},
+        )
+        return result.returncode, result.stderr
+
+    assert "credential" in reason("cat .env")[1]
+    assert reason("cat README.md")[0] == 0
+    assert "command not allowed for pf-tester: touch" in reason("touch x")[1]

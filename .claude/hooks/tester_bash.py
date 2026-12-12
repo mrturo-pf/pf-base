@@ -272,10 +272,13 @@ def check(command: str) -> str | None:
             if not documented_command(rest, allow_runner=False):
                 return f"only documented test commands accept an environment prefix: {rest[0]}"
             continue
-        if check_read_only(words) is None:
+        read_problem = check_read_only(words)
+        if read_problem is None:
             continue
         if documented_command(rest):
             continue
+        if not read_problem.startswith("command not allowed"):
+            return read_problem  # the real reason (credentials, recursive diff...), not a vague one
         return f"command not allowed for pf-tester: {rest[0]}"
     return None
 
