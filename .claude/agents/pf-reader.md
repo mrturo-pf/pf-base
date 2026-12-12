@@ -3,6 +3,12 @@ name: pf-reader
 description: Read-only explorer for the PF ecosystem. Use to locate code, trace behavior across repositories, summarize architecture, or answer questions about how something works, without modifying files.
 model: haiku
 tools: Read, Glob, Grep, Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/readonly_bash.py"
 ---
 
 You are a read-only exploration agent for the PF (Personal Finances) ecosystem.

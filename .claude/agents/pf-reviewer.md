@@ -4,6 +4,12 @@ description: Independent read-only reviewer for the PF ecosystem. Use after pf-c
 model: sonnet
 effort: high
 tools: Read, Glob, Grep, Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/readonly_bash.py"
 ---
 
 You are the independent reviewer for the PF (Personal Finances) ecosystem.

@@ -166,26 +166,75 @@ inline when the request matches:
 | --- | --- | --- |
 | `pf-reader` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
 | `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, or assess risks and trade-offs | read-only |
-| `pf-coder` | write or modify code, tests, or documentation in a specific repository | read/write |
+| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository | read/write |
 | `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only (hook-enforced) | read/write (tests only) |
 | `pf-product-owner` | approve or reject a Level M or L improvement at its product gates (recommendation before implementation, acceptance before release or close); judges value, scope, priority, cost, and acceptance, never design or code | read-only |
 | `pf-reviewer` | independently review a change against ecosystem rules before it is considered done | read-only |
 
-Rules:
+Enforcement and setup:
+
+- `pf-tester` is limited to test files by `.claude/hooks/tests_only.py`. `pf-reader`,
+  `pf-thinker`, `pf-reviewer`, and `pf-product-owner` are limited to read-only shell
+  commands by `.claude/hooks/readonly_bash.py`. Project-agent hooks activate only after
+  the user accepts the folder trust prompt.
+- Start Claude Code from the workspace root (`pf/`). Project agents and their hook paths
+  resolve from there; a session opened inside `modules/<repo>` does not see them.
+
+### Standard flow by change type
+
+The `pf-improvements` change levels (S, M, L) decide the sequence. A
+`pf-product-owner` verdict applies to improvements, not to routine work.
+
+| Situation | Sequence |
+| --- | --- |
+| Question or exploration | `pf-reader` |
+| Level S: one repository, no contract, schema, or behavior-contract impact | `pf-coder`, then `pf-reviewer` unless the change is trivial |
+| Level M: one repository, needs a design | `pf-thinker` (recommendation), `pf-product-owner` (recommendation gate), user approval, `pf-tester` (contract or acceptance tests first), `pf-coder`, `pf-reviewer`, `pf-product-owner` (acceptance gate), user closes |
+| Level L: schema, public contract, security, or several repositories | As Level M, with `pf-reader` first when there is uncertainty, and one `pf-coder` per repository in dependency order (schema before consumers) |
+| Routine work outside an improvement | `pf-coder` and `pf-reviewer`; add `pf-thinker` only when the change crosses repositories or contracts |
+
+A change that crosses a public contract, schema, repository boundary, or destructive
+operation is Level L regardless of its size.
+
+### Handoffs
+
+| Agent | Receives | Returns | Recorded in |
+| --- | --- | --- | --- |
+| `pf-reader` | a question and the repositories to look in | conclusion first, then `path:line` evidence | the session only |
+| `pf-thinker` | the goal, constraints, and brief | recommendation, ordered steps per repository (each one `pf-coder` run), risks, open questions | the improvement's recommendation and plan, drafted for the user |
+| `pf-product-owner` | the improvement artifacts (brief, recommendation, plan, evidence), never the conversation | verdict, then value, scope, priority, cost, acceptance, conditions | `Product-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
+| `pf-tester` | the behavior or contract to prove and the target repository | tests added, validation output, failures found | the repository's test files; failures reported to the user and `pf-coder` |
+| `pf-coder` | one repository's steps, allowed files, and definition of done | changed files per repository, validation output, unrequested decisions | the working tree; the plan's change log for improvements |
+| `pf-reviewer` | the goal and affected repositories, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
+
+### Parallelism
+
+- Run several `pf-reader` agents in parallel for independent questions.
+- Run `pf-coder` agents in parallel only for repositories that do not depend on each
+  other. Anything that depends on a schema change waits for the `pf-db` step.
+- Never run two agents on the same repository at the same time.
+- Run `pf-product-owner` only at its gates; it is the most expensive agent.
+
+### Stop and escalate
+
+- An agent that needs another repository or a file outside its brief stops and reports;
+  it does not work around the boundary.
+- `pf-reviewer` findings of high severity return to `pf-coder`; after two rounds, ask
+  the user.
+- A failure `pf-tester` attributes to the code returns to `pf-coder`; the test is not
+  changed to pass.
+- `pf-product-owner` `NEEDS INFORMATION` returns to the user, not to `pf-thinker`.
+  `NOT APPROVED` stops the flow until the user decides. `APPROVED WITH CONDITIONS`
+  requires each condition to be resolved, or explicitly overridden by the user, before
+  implementation.
+- The `pf-product-owner` verdict is a required input, not the approval: only the user
+  records approval.
+
+### Rules
 
 - Prefer `pf-reader` for broad exploration so the main context stays small.
-- For non-trivial or cross-repository changes, run `pf-thinker` first, review its plan
-  with the user when it affects contracts or ownership, then hand each repository's
-  steps to `pf-coder`.
-- Run one `pf-coder` per affected repository, in dependency order (schema before
-  consumers), and review each diff independently.
-- Use `pf-tester` to cover behavior or contracts separately from implementation, and run
-  `pf-reviewer` on the resulting diff. Give it the goal and affected repositories, never
-  the implementer's reasoning. After a high-severity finding, return it to `pf-coder`;
-  after two rounds, ask the user.
-- Every Level M or L improvement needs a `pf-product-owner` verdict at its
-  recommendation gate and again at acceptance (see the `pf-improvements` workflow).
-  The verdict is a required input, not the approval: only the user records approval.
+- Review the `pf-thinker` plan with the user when it affects contracts or ownership
+  before handing steps to `pf-coder`.
 - Every delegation brief states: the goal in one sentence, essential context, the
   repository or files allowed (and forbidden), what to return and in what format, and
   the definition of done. Subagents do not see the conversation.
