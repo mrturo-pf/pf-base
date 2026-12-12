@@ -19,7 +19,7 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 - New: `coder_guard.py` (`pf-coder`), `tester_bash.py` (`pf-tester`), and the shared helper
   `hook_shell.py`.
 - Tests: `.claude/hooks/tests/` (`test_hooks.py`, `test_coder_guard.py`,
-  `test_tester_bash.py`), passing locally; the CI job has not run yet (the workflow is untracked). Run with
+  `test_tester_bash.py`), passing locally and in CI (`Hook tests`, green on PR #93). Run with
   `uv run --no-project --with pytest python -m pytest -q .claude/hooks/tests`
   (`pf-svc-common` has no `pyproject.toml`).
 
@@ -52,7 +52,7 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
   findings (`cut` glob, duplicated pattern, options with a separate value, dotted patterns,
   `*credentials.sh`); they were fixed afterwards and are **not re-reviewed**.
 - Re-leveled to Level L (secret handling). `pf-product-owner`: APPROVED WITH CONDITIONS.
-  `pf-tech-lead`: APPROVED WITH CONDITIONS; its blocking conditions 1-4 were fixed and round 4 of `pf-reviewer` (no high findings) was addressed; those last fixes are not re-reviewed. Condition 5 (green "Hook tests" run on the PR) is open. The owner records the approval.
+  `pf-tech-lead`: APPROVED WITH CONDITIONS; its blocking conditions 1-4 were fixed and round 4 of `pf-reviewer` (no high findings) was addressed; those last fixes are not re-reviewed. Condition 5 is met: `Hook tests` was green on PR #93 (run 49029927095). Merged in `5ec57c9` on 2026-12-12. The owner records the approval.
 
 ## Decisions taken without being asked
 
@@ -69,7 +69,7 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 
 ## Pending
 
-0. **Required check.** After merge, add "Hook tests" as a required status check on `main` (owner).
+0. **Required check.** Open: add "Hook tests" as a required status check on `main` (owner).
    **Credential reads by `pf-coder`** (`coder_guard.py`) are not covered by item 3: open, owner to
    assign. Residual gaps listed in item 3 are accepted for now (owner accepted them on 2026-12-12; the `Read`/`Grep`/`Glob` guard stays open).
 
