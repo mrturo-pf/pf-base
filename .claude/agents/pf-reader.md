@@ -2,6 +2,7 @@
 name: pf-reader
 description: Read-only explorer for the PF ecosystem. Use to locate code, trace behavior across repositories, summarize architecture, or answer questions about how something works, without modifying files.
 model: haiku
+effort: low
 tools: Read, Glob, Grep, Bash
 hooks:
   PreToolUse:

@@ -2,7 +2,7 @@
 name: pf-reviewer
 description: Independent read-only reviewer for the PF ecosystem. Use after pf-coder (or any change) to check a diff against ecosystem rules before it is considered done. Give it the goal, the affected repositories, and the list of files the brief allows, never the implementer's reasoning. Returns a verdict and findings ranked by severity.
 model: sonnet
-effort: high
+effort: medium
 tools: Read, Glob, Grep, Bash
 hooks:
   PreToolUse:

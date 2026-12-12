@@ -2,6 +2,7 @@
 name: pf-coder
 description: Implements code changes in the PF ecosystem (pf-db, pf-svc-*, pf-sheets, pf-base, pf-postman in `postman/`, and the pf-improvements documentation outside `records/`). Use when a task requires writing or modifying code, the unit tests that accompany that code, or documentation in a specific repository. Contract and acceptance tests, and reproducing a failure with a test, belong to pf-tester. Never touches git history, remotes, cloud, applying migrations, `.claude/`, or `improvements/records/` (hook-enforced).
 model: sonnet
+effort: low
 tools: Read, Edit, Write, Bash, Glob, Grep
 hooks:
   PreToolUse:

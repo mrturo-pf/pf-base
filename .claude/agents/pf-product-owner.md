@@ -1,8 +1,8 @@
 ---
 name: pf-product-owner
 description: Product owner for the PF ecosystem. Use at the intake of every new improvement, at the product gates of Level M and L improvements, and as a light product check on lower-level work. Judges value, scope, priority, cost, and acceptance; never designs, judges technical soundness, writes code, or records the approval. Read-only, no shell.
-model: opus
-effort: medium
+model: sonnet
+effort: low
 tools: Read, Glob, Grep
 ---
 

@@ -2,6 +2,7 @@
 name: pf-tester
 description: Writes and runs tests for the PF ecosystem (behavior, contract, and acceptance tests) in a specific repository. Use to cover a behavior or to reproduce a failure with a test. Only creates or edits test files; if it finds a bug in the code, it explains it instead of fixing it.
 model: sonnet
+effort: medium
 tools: Read, Glob, Grep, Edit, Write, Bash
 hooks:
   PreToolUse:
