@@ -49,6 +49,14 @@ change and prevents the root from becoming a duplicate implementation manual.
 | [`pf-sheets`](https://github.com/mrturo-pf/pf-sheets) | Google Apps Script, Sheets integration, and Web App | [`modules/pf-sheets/AGENTS.md`](https://github.com/mrturo-pf/pf-sheets/blob/main/AGENTS.md) |
 | `pf-svc-common` | Shared infrastructure and Make targets | [`modules/pf-svc-common/README.md`](https://github.com/mrturo-pf/pf-svc-common/blob/main/README.md) · [`modules/pf-svc-common/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-common/blob/main/AGENTS.md) |
 
+`gcp-scheduler-runner` (checked out at `../gcp-scheduler-runner`, outside this workspace) is
+an **external dependency**, not a PF repository: it is shared with jobs outside PF and has no
+local `AGENTS.md`. It runs the scheduled calls to the PF gateway. Minimal rules while it calls
+PF: it authenticates to PF only as an approved workload principal (see `IMP-029`), mints its
+token only for endpoints configured as PF workload endpoints, runs under a named runtime
+service account, and does not retry `401` or `403`. Confirm its branch protection and required
+checks before changing it, and never place PF credentials in its configuration.
+
 The root repository (`pf-base`) contains ecosystem-level documentation, architecture
 descriptions, and coordination rules. The Postman collection and environments are
 owned by the independent [`pf-postman`](https://github.com/mrturo-pf/pf-postman)
