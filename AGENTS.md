@@ -168,28 +168,29 @@ inline when the request matches:
 | `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, or assess risks and trade-offs | read-only |
 | `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository | read/write |
 | `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only (hook-enforced) | read/write (tests only) |
-| `pf-product-owner` | approve or reject a Level M or L improvement at its product gates (recommendation before implementation, acceptance before release or close); judges value, scope, priority, cost, and acceptance, never design or code | read-only |
+| `pf-product-owner` | approve or reject a Level M or L improvement at its product gates (recommendation before implementation, acceptance before release or close); judges value, scope, priority, cost, and acceptance, never design, technical soundness (`pf-tech-lead`), or code | read-only |
+| `pf-tech-lead` | approve or reject a Level M or L improvement at its technical gates (recommendation before implementation, technical acceptance before release or close); judges architecture, ownership, security, data, reliability, validation evidence, rollout, and maintainability, never product value (`pf-product-owner`) or code | read-only |
 | `pf-reviewer` | independently review a change against ecosystem rules before it is considered done | read-only |
 
 Enforcement and setup:
 
 - `pf-tester` is limited to test files by `.claude/hooks/tests_only.py`. `pf-reader`,
-  `pf-thinker`, `pf-reviewer`, and `pf-product-owner` are limited to read-only shell
-  commands by `.claude/hooks/readonly_bash.py`. Project-agent hooks activate only after
+  `pf-thinker`, `pf-reviewer`, `pf-product-owner`, and `pf-tech-lead` are limited to
+  read-only shell commands by `.claude/hooks/readonly_bash.py`. Project-agent hooks activate only after
   the user accepts the folder trust prompt.
 - Start Claude Code from the workspace root (`pf/`). Project agents and their hook paths
   resolve from there; a session opened inside `modules/<repo>` does not see them.
 
 ### Standard flow by change type
 
-The `pf-improvements` change levels (S, M, L) decide the sequence. A
-`pf-product-owner` verdict applies to improvements, not to routine work.
+The `pf-improvements` change levels (S, M, L) decide the sequence. The
+`pf-product-owner` and `pf-tech-lead` verdicts apply to improvements, not to routine work.
 
 | Situation | Sequence |
 | --- | --- |
 | Question or exploration | `pf-reader` |
 | Level S: one repository, no contract, schema, or behavior-contract impact | `pf-coder`, then `pf-reviewer` unless the change is trivial |
-| Level M: one repository, needs a design | `pf-thinker` (recommendation), `pf-product-owner` (recommendation gate), user approval, `pf-tester` (contract or acceptance tests first), `pf-coder`, `pf-reviewer`, `pf-product-owner` (acceptance gate), user closes |
+| Level M: one repository, needs a design | `pf-thinker` (recommendation), `pf-product-owner` (recommendation gate), `pf-tech-lead` (technical recommendation gate), user approval, `pf-tester` (contract or acceptance tests first), `pf-coder`, `pf-reviewer`, `pf-tech-lead` (technical acceptance gate), `pf-product-owner` (acceptance gate), user closes |
 | Level L: schema, public contract, security, or several repositories | As Level M, with `pf-reader` first when there is uncertainty, and one `pf-coder` per repository in dependency order (schema before consumers) |
 | Routine work outside an improvement | `pf-coder` and `pf-reviewer`; add `pf-thinker` only when the change crosses repositories or contracts |
 
@@ -203,6 +204,7 @@ operation is Level L regardless of its size.
 | `pf-reader` | a question and the repositories to look in | conclusion first, then `path:line` evidence | the session only |
 | `pf-thinker` | the goal, constraints, and brief | recommendation, ordered steps per repository (each one `pf-coder` run), risks, open questions | the improvement's recommendation and plan, drafted for the user |
 | `pf-product-owner` | the improvement artifacts (brief, recommendation, plan, evidence), never the conversation | verdict, then value, scope, priority, cost, acceptance, conditions | `Product-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
+| `pf-tech-lead` | the improvement artifacts (brief, recommendation, plan, evidence) and the `pf-reviewer` summaries, never the conversation; evidence about deployed state must be in the artifacts | verdict, then architecture, security, data, reliability, validation, rollout and rollback, debt, conditions | `Tech-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
 | `pf-tester` | the behavior or contract to prove and the target repository | tests added, validation output, failures found | the repository's test files; failures reported to the user and `pf-coder` |
 | `pf-coder` | one repository's steps, allowed files, and definition of done | changed files per repository, validation output, unrequested decisions | the working tree; the plan's change log for improvements |
 | `pf-reviewer` | the goal and affected repositories, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
@@ -213,7 +215,11 @@ operation is Level L regardless of its size.
 - Run `pf-coder` agents in parallel only for repositories that do not depend on each
   other. Anything that depends on a schema change waits for the `pf-db` step.
 - Never run two agents on the same repository at the same time.
-- Run `pf-product-owner` only at its gates; it is the most expensive agent.
+- Run `pf-product-owner` and `pf-tech-lead` only at their gates; they are the most expensive
+  agents. At the recommendation gate run `pf-product-owner` first (is the work worth doing?)
+  and `pf-tech-lead` second (is it sound?); at the acceptance gate run `pf-tech-lead` first
+  (is it technically proven?) and `pf-product-owner` second (does it meet the brief?). Never
+  run them in parallel on the same gate.
 
 ### Stop and escalate
 
@@ -227,8 +233,15 @@ operation is Level L regardless of its size.
   `NOT APPROVED` stops the flow until the user decides. `APPROVED WITH CONDITIONS`
   requires each condition to be resolved, or explicitly overridden by the user, before
   implementation.
-- The `pf-product-owner` verdict is a required input, not the approval: only the user
-  records approval.
+- `pf-tech-lead` follows the same rules: `NEEDS INFORMATION` returns to the user,
+  `NOT APPROVED` stops the flow until the user decides, and each condition is resolved or
+  explicitly overridden before implementation. Its conditions are marked blocking or
+  follow-up; only blocking ones gate the next step.
+- When `pf-product-owner` and `pf-tech-lead` disagree, the user decides. Neither can
+  override the other: the product owner owns value, scope, and priority; the tech lead
+  owns technical soundness and safety.
+- The `pf-product-owner` and `pf-tech-lead` verdicts are required inputs, not the approval:
+  only the user records approval.
 
 ### Rules
 
