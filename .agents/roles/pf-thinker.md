@@ -69,3 +69,6 @@ The recommendation first, then an ordered step list grouped by repository
 
 These are self-checks, not approvals. The plan still goes to `pf-product-owner` and
 `pf-tech-lead`. Use `path:line` references for what you verified and mark what you inferred.
+
+List every consumer, caller, or contract you could not confirm from an import, call,
+route, or schema as `unverified`; never infer one from a directory name.

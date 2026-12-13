@@ -72,6 +72,9 @@ End with:
 
 - Changed files per repository, one line each on what changed, and the `git diff --stat`
   of each repository.
-- Validation commands and their exact results (passed and failed counts).
+- Validation commands and their exact results (passed and failed counts), one line per
+  gate (build, lint, tests, docs check) marked `PASS`, `FAIL`, or `NOT RUN` with the reason.
+  Report zero tests collected, skipped tests, or a missing dependency as `NOT RUN`, never
+  as `PASS` (`docs/agents/verification-discipline.md` #3 and #9).
 - Decisions you made that the brief did not ask for.
 - Anything you could not do and why.

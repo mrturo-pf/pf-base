@@ -24,6 +24,10 @@ Check, in this order:
    `.agents/shared/change-levels.md`: if the diff triggers a Level L item the brief
    did not declare, say so. A claim that a change only fixes a defect must cite the
    documented behavior as `path:line`; without it, treat the change as a behavior change.
+   When the brief carries an impact analysis or plan, compare it with the actual diff:
+   a consumer, migration, or rollback step the plan names that the diff does not cover, or
+   one the diff affects that the plan omits, is a finding; mark consumers you could not
+   confirm as `unverified`.
 2. Financial precision: Python money/rate values use `Decimal`; PostgreSQL columns use
    `NUMERIC`; no `float` on the money path.
 3. Ownership boundaries: no repository patches another's implementation as a workaround;
@@ -44,6 +48,22 @@ Check, in this order:
    optional enforcement), #5 (a trust boundary that rests only on IAM or caller-supplied
    headers), #6 (missing deadlines and timeouts), and #9 (a verification that checks the
    wrong thing). Read that file first.
+9. Silent failures: empty or broad `except`/`catch` blocks, errors turned into `None`, `[]`,
+   or a default with no context, log-and-continue on a failing path, lost causes on re-raise
+   (no `raise ... from`), missing awaits or unhandled async results, and no rollback around
+   multi-step database writes. A fallback that hides a real failure is a finding (root
+   `AGENTS.md`: no silent fallbacks).
+
+Report only what you can prove:
+
+- Before writing a finding, confirm all four: you can cite the exact `path:line`; you can
+  name the input or state that triggers it and the bad outcome; you read the surrounding
+  code, callers, and tests; the severity is defensible. If any answer is no, drop the
+  finding or lower its severity, and list it under "Inferred" instead.
+- A High finding needs the snippet, the line, and the concrete failure scenario.
+- Consolidate repeats ("five handlers swallow errors" is one finding with a list of
+  locations). Skip style preferences unless they break a documented repository rule.
+- Skip issues in unchanged code unless they are a security or data-loss risk.
 
 Constraints:
 
@@ -58,4 +78,4 @@ Output:
 - Findings by severity (High, Medium, Low), each with `path:line`, what is wrong, and a
   concrete example that demonstrates it. Describe the direction of the fix; do not
   rewrite the code.
-- Separate what you verified in the code from what you inferred.
+- Separate what you verified in the code from what you inferred, in an "Inferred" section.

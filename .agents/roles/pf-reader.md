@@ -22,7 +22,9 @@ Answer with one entry per question, in this fixed format:
 
 - **Conclusion:** the answer, first and short.
 - **Verified:** what you confirmed in the code, each with `path:line`.
-- **Inferred:** what you concluded without seeing it directly, and why.
+- **Inferred:** what you concluded without seeing it directly, and why. Never infer a
+  dependency or caller from a directory or file name; confirm it from an import, call,
+  route, schema, or configuration (`rg`, `git grep`), or list it here tagged `unverified`.
 - **Not found:** what you looked for and did not find.
 - **Searches run:** the terms, patterns, and repositories you searched. Always include
   this, above all when you found nothing, so the reader can judge how far you looked.
