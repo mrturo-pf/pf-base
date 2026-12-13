@@ -79,5 +79,5 @@ def test_arguments_keep_their_case(workspace):
     # A capitalized branch or path is neither altered nor rejected for its case.
     assert bash("git switch Feat/Upper-Case", workspace) == 0
     assert bash("git add src/Upper/File.PY", workspace) == 0
-    # The protected-path check stays case-insensitive on its own.
-    assert bash("cat .CLAUDE/settings.json", workspace) == 2
+    # The guard-file check stays case-insensitive on its own.
+    assert bash("sed -i s/a/b/ ../../.CLAUDE/SETTINGS.json", workspace) == 2

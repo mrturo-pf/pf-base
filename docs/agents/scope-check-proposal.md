@@ -20,7 +20,7 @@ to let the agent finish when they differ.
 | `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-tech-lead` | none |
 | `pf-product-owner` | none (it has no shell and no write tool, so this is a sanity check) |
 | `pf-tester` | files under the test directories only (`modules/*/tests/`, `modules/pf-svc-common/scripts/tests/`) |
-| `pf-coder` | the files listed in its brief, and never `.claude/` or `improvements/records/` |
+| `pf-coder` | the files listed in its brief, and never the guard files under `.claude/` |
 
 ## What the official documentation says
 

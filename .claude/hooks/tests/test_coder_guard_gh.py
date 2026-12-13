@@ -47,6 +47,8 @@ def run(command: str, workspace: Path) -> subprocess.CompletedProcess:
         "gh pr create --repo=mrturo-pf/pf-db --head=fix/a.b_c --base=main --title='fix: y' --body='Fixes y'",
         BASE.replace("--title 'feat: x'", "--title --web"),  # a value starting with `--` is the literal value
         "GH" + BASE[2:],  # same rules as `gh`
+        BASE.replace("--title 'feat: x'", "--title 'fix .claude/hooks'"),  # naming .claude in prose is fine
+        BASE.replace("--body 'Adds x'", "--body 'see improvements/records/x'"),
     ],
 )
 def test_allowed_form_asks_the_user(command, workspace):
@@ -169,9 +171,6 @@ FLAGS = "--repo mrturo-pf/pf-base --head feat/x --base main --title t --body b"
         "gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title t --body ''",
         "gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title 'thanks @someone' --body b",
         "gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title t --body 'cc @someone'",
-        "gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title 'fix .claude/hooks' --body b",
-        "gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title t --body 'see improvements/records/x'",
-        "gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title t --body=.claude/x",
     ],
 )
 def test_other_gh_use_is_blocked(command, workspace):
