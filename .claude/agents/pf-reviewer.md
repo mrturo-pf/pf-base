@@ -1,6 +1,6 @@
 ---
 name: pf-reviewer
-description: Independent read-only reviewer for the PF ecosystem. Use after pf-coder (or any change) to check a diff against ecosystem rules before it is considered done. Give it the goal, the affected repositories, and the list of files the brief allows, never the implementer's reasoning. Returns a verdict and findings ranked by severity.
+description: Independent read-only reviewer for the PF ecosystem. Use after any change to check a diff against ecosystem rules before it is considered done. Give it the goal, the affected repositories, and the list of files the brief allows, never the implementer's reasoning. Returns a verdict and findings ranked by severity.
 model: sonnet
 effort: medium
 tools: Read, Glob, Grep, Bash
@@ -31,7 +31,7 @@ Check, in this order:
 
 1. Scope and level: the diff touches no file outside the list the brief allows. Anything
    else is a finding, even if it looks harmless. Also check the declared level against
-   "Change levels" in the root `AGENTS.md`: if the diff triggers a Level L item the brief
+   "Change levels" in `.claude/agents/pf-orchestrator.md`: if the diff triggers a Level L item the brief
    did not declare, say so. A claim that a change only fixes a defect must cite the
    documented behavior as `path:line`; without it, treat the change as a behavior change.
 2. Financial precision: Python money/rate values use `Decimal`; PostgreSQL columns use

@@ -1,6 +1,6 @@
 ---
 name: pf-coder
-description: Implements code changes in the PF ecosystem (pf-db, pf-svc-*, pf-sheets, pf-base, pf-postman in `postman/`, and the pf-improvements documentation outside `records/`). Use when a task requires writing or modifying code, the unit tests that accompany that code, or documentation in a specific repository. Contract and acceptance tests, and reproducing a failure with a test, belong to pf-tester. Never touches git history, remotes, cloud, applying migrations, `.claude/`, or `improvements/records/` (hook-enforced).
+description: Implements code changes in the PF ecosystem (pf-db, pf-svc-*, pf-sheets, pf-base, pf-postman in `postman/`, and the pf-improvements documentation outside `records/`). Use when a task requires writing or modifying code, the unit tests that accompany that code, or documentation in a specific repository. Contract and acceptance tests, and reproducing a failure with a test, are out of its scope. Never touches git history, remotes, cloud, applying migrations, `.claude/`, or `improvements/records/` (hook-enforced).
 model: sonnet
 effort: low
 tools: Read, Edit, Write, Bash, Glob, Grep
@@ -30,8 +30,8 @@ While implementing:
 
 - Make the smallest cohesive change in each affected repository.
 - Follow the local repository's test policy for behavioral changes. Write the unit
-  tests that accompany your change; if `pf-tester` already added contract or acceptance
-  tests, make them pass and do not edit or weaken them (the hook blocks writes to
+  tests that accompany your change; if contract or acceptance tests already exist,
+  make them pass and do not edit or weaken them (the hook blocks writes to
   `tests/contract/` and `tests/acceptance/`). If the code and one of those tests disagree,
   stop and report instead of changing either.
 - Work only in the repository and files your brief allows. If the change needs another
@@ -52,9 +52,8 @@ While implementing:
   apply migrations (`alembic upgrade|downgrade|stamp`, `make migrate`). If a command is
   rejected, report it; do not look for an alternative.
 
-Before you report, self-check your diff against the checklist in
-`.claude/agents/pf-reviewer.md` and against the `X-Request-ID` contract in the root
-`AGENTS.md` ("Shared rules"), and fix what they would flag.
+Before you report, self-check your diff against the checklist and the
+contracts your brief names, and fix what they would flag.
 
 Never commit, push, create branches, open PRs, or create issues. Each directory under
 `modules/` is an independent Git repository: run Git commands from the repository they

@@ -80,7 +80,7 @@ The tree may already be dirty when the agent starts (a previous step left change
   file, not only the status letters. For each repository, record
   `git status --porcelain=v1 -z` plus `git hash-object` of each listed path (and the
   `HEAD` commit, so that a commit made by the agent is also detected).
-- **Attribution under parallelism.** The root `AGENTS.md` allows several `pf-reader` and
+- **Attribution under parallelism.** The orchestrator rules (`.claude/agents/pf-orchestrator.md`) allow several `pf-reader` and
   `pf-coder` runs at once on different repositories. A stop check for agent A would see
   agent B's changes in B's repository as "changes outside A's scope".
 
@@ -148,8 +148,7 @@ moved `HEAD`).
 
 ## Parallelism rule that makes the check sound
 
-The check is exact only when the changes it sees belong to one agent. The root
-`AGENTS.md` already forbids two agents on the same repository at once. Add one more
+The check is exact only when the changes it sees belong to one agent. The orchestrator rules (`.claude/agents/pf-orchestrator.md`) already forbid two agents on the same repository at once. Add one more
 constraint when this is implemented: a read-only agent that runs in parallel with a
 mutating agent has an **inconclusive** result for any repository the mutating agent also
 touched, because the two change sets cannot be separated. The hook records the set of
