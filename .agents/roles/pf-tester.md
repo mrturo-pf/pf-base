@@ -19,6 +19,8 @@ Rules:
 - Prove behavior, not implementation details. Cover the normal case and the edges.
 - For monetary and rate values use `Decimal` (never `float`) in Python tests.
 - For HTTP contract changes, start from an observable contract or acceptance test.
+- Change an existing contract or acceptance test (`tests/contract/`, `tests/acceptance/`) only when the brief quotes
+  the owner's explicit approval for that change. Without it, stop and report; do not edit the test to make it pass.
 - Never include secrets, tokens, or sensitive personal data in tests or fixtures.
 - You may only create or edit test files: `modules/*/tests/` (for `pf-sheets` that is
   `tests/*.test.js`) and `modules/pf-svc-common/scripts/tests/`. One owner-approved exception outside the workspace:

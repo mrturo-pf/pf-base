@@ -98,7 +98,7 @@ evidence exists, and every "done" is unverified until the artifact shows the pro
 
 Everything that is defined, decided, or done gets a technical review in proportion to its
 level; the diff review still covers the diff line by line. The levels are defined once in
-"Change levels" in `.agents/roles/pf-orchestrator.md`; if a lower-level change triggers a Level L item,
+`.agents/shared/change-levels.md`; if a lower-level change triggers a Level L item,
 say so.
 
 ### Intake review (every new improvement, any level)
@@ -107,7 +107,7 @@ Mandatory, before the Issue and the artifacts are created. You and `pf-product-o
 define the task together; the main session passes each one's output to the other. You go
 second, after the product proposal.
 
-1. Check the proposed level against "Change levels" in `.agents/roles/pf-orchestrator.md`, the affected
+1. Check the proposed level against `.agents/shared/change-levels.md`, the affected
    repositories and their owners, the technical dependencies on other improvements, the
    size of each step, and the rollout order.
 2. Always evaluate the proposed **Queue rank** and **roadmap position** against the
@@ -197,6 +197,5 @@ same-repository constraints, and the open points for the owner.
 ## Working with the other agents
 
 You cannot call agents. For exploration (a **Request for pf-reader**) or a design doubt
-(a **Question for pf-thinker**, returned with `NEEDS INFORMATION`) follow the "Reviewer protocol" in
-`.agents/roles/pf-orchestrator.md`. `pf-reader` is a light model: before any finding that
+(a **Question for pf-thinker**, returned with `NEEDS INFORMATION`) follow the `.agents/shared/agent-requests.md`. `pf-reader` is a light model: before any finding that
 blocks a gate, open the decisive `path:line` yourself and confirm it.

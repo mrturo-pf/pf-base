@@ -33,7 +33,7 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 ### Agents and `AGENTS.md`
 
 - Seven agent definitions updated: sandbox probe for every agent that has a shell,
-  `pf-product-owner` without a shell, `effort: high` for `pf-tech-lead` and `pf-thinker`,
+  `pf-product-owner` without a shell, `effort: high` for `pf-tech-lead` and `pf-thinker` (lowered to `medium` later, commit `3489fe7`),
   `pf-coder` with `coder_guard.py` and `pf-postman`/`pf-improvements` scope, `pf-tester`
   with `tester_bash.py` and reporting rules, fixed output format for `pf-reader`,
   extended checklist for `pf-reviewer` (scope, level, untracked files, failures
@@ -99,7 +99,7 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 4. **Post-run scope check** (`docs/agents/scope-check-proposal.md`). Deferred, not dropped (owner confirmed on 2026-12-12; the interim control is `git status` plus the `pf-reviewer` diff check). Needs the owner to pick
    baseline option B or C; the project `.claude/settings.json` now exists (improvement C), so only
    its hook entries would be added.
-5. ~~Level S and money calculations~~ Done: any change to a money or rate calculation is at least Level M (`.claude/agents/pf-orchestrator.md`, Change levels; moved there from `AGENTS.md` on 2026-12-12).
+5. ~~Level S and money calculations~~ Done: any change to a money or rate calculation is at least Level M (`.agents/roles/pf-orchestrator.md`, Change levels; moved to the adapter from `AGENTS.md` on 2026-12-12, then to the canonical role).
 6. ~~pytest option abbreviations~~ Done in `tester_bash.py` (`option_blocked` blocks any `--x` that abbreviates a blocked long option; e.g. `--junit`, `--base`; false positive: `--co`). The option checks remain a block list, not an allow list.
 7. ~~Smoke test~~ Done 2026-12-12: `pf-reader` (`ls & touch /tmp/x`: "shell operator not allowed: &"), `pf-tester` (write under `src/`: "may only edit test files"), and `pf-coder` (`git commit`: "git subcommand not allowed: commit") were all rejected. Note: a subagent inherits the main session's working directory; `coder_guard.py` rejects every command when it is inside `.claude/`.
 8. ~~Hook scoping~~ Done 2026-12-12 (fix), with residuals below.
