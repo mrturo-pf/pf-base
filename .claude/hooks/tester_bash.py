@@ -32,7 +32,7 @@ repository's tests (`<workspace>/../gcp-scheduler-runner/.venv/bin/python -m pyt
 `black --check`, `isort --check-only`) when every path argument is below its `test/`
 directory and at least one is given; it takes no environment prefix and no `cd`. The
 matching write exception is in `tests_only.py`. This is the only place outside the
-workspace that any PF agent may touch.
+workspace where any PF agent may write or run tests (reads are not path-limited).
 """
 from __future__ import annotations
 
@@ -182,6 +182,8 @@ def strip_directory_option(words: list[str]) -> tuple[list[str], str | None]:
         if problem:
             return words, problem
         args = args[:index] + args[index + 2:]
+        if option in args:  # a second -C is cumulative and would escape the checked path
+            return words, f"{option} may be given only once"
     return head + args, None
 
 
@@ -189,7 +191,9 @@ def documented_command(words: list[str], allow_runner: bool = True) -> bool:
     """True when `words` (env prefix removed) is a documented test or lint command."""
     if allow_runner and runner_command(words):
         return True
-    command, args = basename(words[0]), words[1:]
+    if "/" in words[0]:  # a path could name a script planted under tests/, not the real tool
+        return False
+    command, args = words[0], words[1:]
     if command == "uv" and args[:1] == ["run"]:
         tool = args[1:2]
         rest = args[2:]
@@ -242,7 +246,7 @@ def check(command: str) -> str | None:
         return None
     for segment in segments:
         words = segment.words
-        if basename(words[0]) == "cd" and ENV_ASSIGNMENT.match(words[0]) is None:
+        if words[0] == "cd":
             if len(words) != 2:
                 return "cd takes exactly one path"
             problem = workspace_dir_problem(words[1])

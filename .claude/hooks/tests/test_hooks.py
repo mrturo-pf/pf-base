@@ -192,6 +192,15 @@ def test_readonly_blocks_writes_and_execution(command):
         "git diff ~/.aws ~/.ssh",
         "cat access_tokens.db",
         "cat adc.json",
+        "cat sa-key.json",
+        "cat serviceAccountKey.json",
+        "cat sa_key.json",
+        "cat key.json",
+        "cat keys.json",
+        "cat my-key.json",
+        "cat AuthKey_ABC.p8",
+        "cat release.keystore",
+        "cat .htpasswd",
     ],
 )
 def test_readonly_blocks_credential_files(command):
@@ -257,6 +266,44 @@ def run_readonly_in(command: str, root: Path | None) -> int:
 def test_readonly_git_dash_c_only_inside_workspace(tmp_path, command, expected):
     (tmp_path / "modules/pf-db").mkdir(parents=True)
     assert run_readonly_in(command, tmp_path) == expected
+
+
+def test_readonly_git_dash_c_sibling_runner_is_read_only(tmp_path):
+    root = tmp_path / "pf"
+    (root / "modules").mkdir(parents=True)
+    (tmp_path / "gcp-scheduler-runner" / "test").mkdir(parents=True)
+    (tmp_path / "other").mkdir()
+    (tmp_path / "gcp-scheduler-runner" / "escape").symlink_to(tmp_path / "other")
+    for command, expected in [
+        ("git -C ../gcp-scheduler-runner status", 0),
+        ("git -C ../gcp-scheduler-runner/test diff --stat", 0),
+        ("git -C ../gcp-scheduler-runner commit -m x", 2),
+        ("git -C ../gcp-scheduler-runner diff --output=x", 2),
+        ("git -C ../other status", 2),
+        ("git -C ../gcp-scheduler-runner-evil status", 2),
+        ("git -C ../gcp-scheduler-runner/.. status", 2),
+        ("git -C ../gcp-scheduler-runner/../other status", 2),
+        ("git -C ~/gcp-scheduler-runner status", 2),
+        ("git -C ../gcp-scheduler-runner show HEAD:.env", 2),
+        ("git -C ../gcp-scheduler-runner/escape status", 2),
+        ("git -C . --no-pager -C ../gcp-scheduler-runner status", 2),
+        ("git -C../gcp-scheduler-runner status", 2),
+        ("git --git-dir=../gcp-scheduler-runner/.git status", 2),
+        ("git -C ../gcp-scheduler-runner -C ../pf status", 2),  # -C is cumulative: allow one
+        ("git -C . -C ../gcp-scheduler-runner status", 2),
+    ]:
+        assert run_readonly_in(command, root) == expected, command
+
+
+def test_readonly_glob_message_says_glob_not_a_plain_credential_read():
+    result = subprocess.run(
+        [sys.executable, "-I", str(HOOKS / "readonly_bash.py")],
+        input=json.dumps({"tool_input": {"command": "wc -l modules/x/src/*.py"}}),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 2
+    assert "glob" in result.stderr and "name the files" in result.stderr
 
 
 def test_readonly_git_dash_c_blocked_without_project_dir():
