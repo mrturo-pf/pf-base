@@ -20,7 +20,8 @@ Bash is blocked when it contains any of:
     pf-coder.md) commit, push, branch, switch, checkout, merge, rebase, tag, stash,
     fetch, pull, reset, cherry-pick, revert. Never config, remote, clean, hooks
     bypass (`--no-verify`), `reset --hard`, or a force/delete/mirror/prune push;
-  - gh, gcloud, gsutil, bq, psql, sudo, and `docker push|login`, `npm publish`;
+  - gh (except the one `gh pr create` form below), gcloud, gsutil, bq, psql, sudo, and
+    `docker push|login`, `npm publish`;
   - clasp other than status/pull/deployments/versions/logs, and `make push`;
   - applying migrations: alembic `upgrade`, `downgrade` or `stamp`, and the make targets that wrap them
     (`make migrate|rollback|stamp|local-up-real|local-restart-real`): pf-db documents
@@ -30,6 +31,17 @@ Bash is blocked when it contains any of:
   - file-writing commands (cp, mv, rm, tee, touch, mkdir, sed -i, ...) aimed outside
     the workspace;
   - a `*_DATABASE_URL=` assignment whose host is not loopback.
+
+The one gh form allowed is `[unset <proxy/CA vars> &&] gh pr create <flags>` as the whole
+command line (see `parse_gh_pr_create`): literal `gh`, no wrapper or nesting, required
+`--repo mrturo-pf/<name> --head <branch> --base main --title <t> --body <b>`, optional
+`--draft`, no other flag. When the line matches, the hook exits 0 and prints a
+`permissionDecision: "ask"` JSON so the user is always prompted; every other gh use stays
+blocked.
+
+Command names are matched case-insensitively (`GH`, `GIT`, `Sudo`, `ENV`, `Bash`): the
+default macOS filesystem runs the real binary for any capitalization. Arguments keep
+their case.
 
 Everything the repositories document for validation stays allowed (see
 tests/test_coder_guard.py, one case per documented command) except the pf-db commands
@@ -54,6 +66,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -84,6 +97,18 @@ ANY_DATABASE_URL = re.compile(r"(?:^|[\s;&|])(?:export\s+)?[A-Z0-9_]*DATABASE_UR
 BLOCKED_COMMANDS = {
     "gh", "gcloud", "gsutil", "bq", "psql", "sudo", "su", "doas", "twine",
 }
+# The only gh form pf-coder may run: `gh pr create`, behind a hook-driven user prompt.
+GH_UNSET_ALLOWED = {
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+    "http_proxy", "https_proxy", "all_proxy", "no_proxy",
+    "SSL_CERT_FILE", "_SSL_CERT_FILE",
+}
+GH_REQUIRED_FLAGS = ("--repo", "--head", "--base", "--title", "--body")
+GH_REPO = re.compile(r"mrturo-pf/[A-Za-z0-9][A-Za-z0-9._-]*")
+GH_HEAD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
+# Stricter than PROTECTED_MENTION: a title or body is prose, so the path may follow a space.
+GH_TEXT_PROTECTED = re.compile(r"\.claude(?:/|$|\s)|improvements/records", re.IGNORECASE)
+GH_ASK_REASON = "pf-coder wants to open a pull request; confirm the user commanded it"
 GIT_ALLOWED = {
     "status", "diff", "log", "show", "rev-parse", "ls-files", "blame", "shortlog",
     "cat-file", "ls-tree", "describe", "merge-base", "grep", "add", "rm", "mv",
@@ -231,9 +256,97 @@ def recursive_grep(command: str, args: list[str]) -> bool:
     )
 
 
-def check_words(words: list[str], root: str, base: str | None) -> str | None:
-    command, args = basename(words[0]), words[1:]
-    if command in BLOCKED_COMMANDS:
+def gh_flag_problem(args: list[str]) -> str | None:
+    """Validate the words after `gh pr create`: long flags only, each once, no positionals."""
+    seen: dict[str, str] = {}
+    index = 0
+    while index < len(args):
+        word = args[index]
+        index += 1
+        if not word.startswith("--") or word == "--":
+            return f"gh pr create accepts only long flags, not: {word}"
+        name, has_value, value = word.partition("=")
+        if name in seen:
+            return f"gh pr create flag repeated: {name}"
+        if name == "--draft":
+            if has_value:
+                return "gh pr create --draft takes no value"
+            seen[name] = ""
+            continue
+        if name not in GH_REQUIRED_FLAGS:
+            return f"gh pr create flag not allowed: {name}"
+        if not has_value:
+            if index >= len(args):
+                return f"gh pr create flag without a value: {name}"
+            value = args[index]  # a value may start with `--`: it is the literal value
+            index += 1
+        seen[name] = value
+    missing = [flag for flag in GH_REQUIRED_FLAGS if flag not in seen]
+    if missing:
+        return f"gh pr create requires {', '.join(missing)}"
+    if not GH_REPO.fullmatch(seen["--repo"]):
+        return "gh pr create --repo must be mrturo-pf/<repository>"
+    if not GH_HEAD.fullmatch(seen["--head"]):
+        return "gh pr create --head must be a plain branch name"
+    if seen["--base"] != "main":
+        return "gh pr create --base must be main"
+    for flag in ("--title", "--body"):
+        text = seen[flag]
+        if not text.strip() or "\n" in text or "\r" in text:
+            return f"gh pr create {flag} must be a non-empty single line"
+        if "@" in text:
+            return f"gh pr create {flag} may not contain @ (it notifies a real person)"
+        if GH_TEXT_PROTECTED.search(text):
+            return f"gh pr create {flag} may not name .claude/ or improvements/records/"
+    return None
+
+
+def gh_separators_ok(command: str, expected: int) -> bool:
+    """Only `&&` (expected times) and no redirection, pipe, group or other operator."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        return False
+    return [t for t in tokens if t and all(c in "();<>|&" for c in t)] == ["&&"] * expected
+
+
+def parse_gh_pr_create(command: str) -> tuple[bool, str | None]:
+    """Return (is_attempt, problem) for a whole command line at the top level.
+
+    An attempt is a last segment whose command word is literally `gh` (any case, no path)
+    followed by `pr create`. Anything else returns (False, None) and falls through to the
+    normal rules, which block gh. An attempt returns a problem unless the whole line is
+    `[unset <allowed vars> &&] gh pr create <valid flags>`.
+    """
+    segments, problem = split_segments(command, allow_redirects=True)
+    if problem or not segments:
+        return False, None
+    last = segments[-1]
+    if "/" in last.words[0] or last.words[0].lower() != "gh" or last.words[1:3] != ["pr", "create"]:
+        return False, None
+    if len(segments) > 2 or not gh_separators_ok(command, len(segments) - 1):
+        return True, "gh pr create must be the whole command, optionally after `unset <proxy vars> &&`"
+    if last.write_targets or last.read_targets:
+        return True, "gh pr create may not use redirections"
+    if len(segments) == 2:
+        first = segments[0]
+        if (
+            first.words[0] != "unset"
+            or len(first.words) < 2
+            or not set(first.words[1:]) <= GH_UNSET_ALLOWED
+            or first.write_targets
+            or first.read_targets
+        ):
+            return True, "only `unset` of the proxy and CA variables may precede gh pr create"
+    return True, gh_flag_problem(last.words[3:])
+
+
+def check_words(words: list[str], root: str, base: str | None, allow_gh: bool = False) -> str | None:
+    # Lowercase only the command word (see the module docstring); arguments keep their case.
+    command, args = basename(words[0]).lower(), words[1:]
+    if command in BLOCKED_COMMANDS and not (allow_gh and command == "gh"):
         return f"{command} is not allowed"
     problem = credential_problem(command, args)  # first: git and clasp return early below
     if problem:
@@ -271,7 +384,7 @@ def check_words(words: list[str], root: str, base: str | None) -> str | None:
     return None
 
 
-def check_segment(segment: Segment, root: str, base: str | None, depth: int) -> str | None:
+def check_segment(segment: Segment, root: str, base: str | None, depth: int, allow_gh: bool = False) -> str | None:
     for target in segment.write_targets:
         if target == "/dev/null":
             continue
@@ -300,7 +413,7 @@ def check_segment(segment: Segment, root: str, base: str | None, depth: int) -> 
         if basename(word) == "push-target.sh":
             return "push-target.sh publishes to Apps Script and is not allowed"
     if unwrapped.words:
-        problem = check_words(unwrapped.words, root, base)
+        problem = check_words(unwrapped.words, root, base, allow_gh)
         if problem:
             return problem
     for line in unwrapped.nested:
@@ -313,11 +426,16 @@ def check_segment(segment: Segment, root: str, base: str | None, depth: int) -> 
 def check_command(command: str, root: str, base: str | None, depth: int = 0) -> str | None:
     if depth > 4:
         return "commands nested too deeply"
+    gh_form = False
+    if depth == 0:  # nested lines (bash -c, eval, find -exec) never get the gh exemption
+        gh_form, problem = parse_gh_pr_create(command)
+        if problem:
+            return problem
     segments, problem = split_segments(command, allow_redirects=True)
     if problem:
         return problem
     for segment in segments:
-        if basename(segment.words[0]) == "cd":
+        if basename(segment.words[0]).lower() == "cd":
             if len(segment.words) != 2:
                 return "cd takes exactly one path"
             problem = path_problem(segment.words[1], root, base, PROTECTED)
@@ -325,7 +443,7 @@ def check_command(command: str, root: str, base: str | None, depth: int = 0) -> 
                 return f"cd target not allowed: {problem}"
             base = os.path.realpath(os.path.join(base or root, os.path.expanduser(segment.words[1])))
             continue
-        problem = check_segment(segment, root, base, depth)
+        problem = check_segment(segment, root, base, depth, allow_gh=gh_form and segment is segments[-1])
         if problem:
             return problem
     return None
@@ -341,6 +459,18 @@ def check_bash(command: str, root: str, cwd: str | None) -> str | None:
 
 def check_edit(path: str, root: str, cwd: str | None) -> str | None:
     return path_problem(path, root, cwd, PROTECTED) or contract_write_problem(path, root, cwd)
+
+
+def ask_user(reason: str) -> int:
+    """Exit 0 with a PreToolUse `ask` decision: Claude Code prompts the user before the call."""
+    print(json.dumps({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": reason,
+        }
+    }))
+    return 0
 
 
 def main() -> int:
@@ -359,6 +489,8 @@ def main() -> int:
         if not isinstance(command, str):
             return block("no command in the tool input; blocking")
         problem = check_bash(command, root, cwd)
+        if not problem and parse_gh_pr_create(command) == (True, None):
+            return ask_user(GH_ASK_REASON)
     elif tool in {"Edit", "Write", "MultiEdit", "NotebookEdit"}:
         path = tool_input.get("file_path") or tool_input.get("notebook_path")
         if not isinstance(path, str) or not path:

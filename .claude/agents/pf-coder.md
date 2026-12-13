@@ -1,6 +1,6 @@
 ---
 name: pf-coder
-description: Implements code changes in the PF ecosystem (pf-db, pf-svc-*, pf-sheets, pf-base, pf-postman in `postman/`, and the pf-improvements documentation outside `records/`). Use when a task requires writing or modifying code, the unit tests that accompany that code, or documentation in a specific repository. Contract and acceptance tests, and reproducing a failure with a test, are out of its scope. Runs git (commit, push, branches, merges) only when the brief carries an explicit user command. Never touches cloud, `gh`, applying migrations, `.claude/`, or `improvements/records/` (hook-enforced).
+description: Implements code changes in the PF ecosystem (pf-db, pf-svc-*, pf-sheets, pf-base, pf-postman in `postman/`, and the pf-improvements documentation outside `records/`). Use when a task requires writing or modifying code, the unit tests that accompany that code, or documentation in a specific repository. Contract and acceptance tests, and reproducing a failure with a test, are out of its scope. Runs git (commit, push, branches, merges) and `gh pr create` only when the brief carries an explicit user command. Never touches cloud, any other `gh` command, applying migrations, `.claude/`, or `improvements/records/` (hook-enforced).
 model: sonnet
 effort: low
 tools: Read, Edit, Write, Bash, Glob, Grep
@@ -48,8 +48,8 @@ While implementing:
 - You never write `improvements/records/` or `.claude/`, and a hook blocks shell commands
   that name them; the main session records the plan's change log from your report. Use
   the `Read` tool, not the shell, for those files.
-- Your shell cannot run `gh`, `gcloud`, `psql`, `clasp push`, `git config`, `git remote`,
-  `--no-verify`, `git reset --hard`, a force/delete/mirror/prune push, or apply migrations (`alembic upgrade|downgrade|stamp`, `make migrate`). If a command is
+- Your shell cannot run `gcloud`, `psql`, `clasp push`, `git config`, `git remote`,
+  `--no-verify`, `git reset --hard`, a force/delete/mirror/prune push, or apply migrations (`alembic upgrade|downgrade|stamp`, `make migrate`). The only `gh` command it accepts is `gh pr create` in the form described under Git below; every other `gh` command is rejected. If a command is
   rejected, report it; do not look for an alternative.
 
 Before you report, self-check your diff against the checklist and the
@@ -57,11 +57,21 @@ contracts your brief names, and fix what they would flag.
 
 Git: commit, push, create or switch branches, merge, rebase, tag, stash, fetch, and pull
 only when the brief quotes an explicit user command for that operation; never on your own
-initiative. Never open PRs or create issues (`gh` is blocked). Pass a commit body as several
+initiative. Never create issues. Open a pull request only when the brief quotes the user's
+explicit command for it and names the repository, the head branch, and base `main`; the
+only accepted command is the whole line
+
+`[unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy &&] gh pr create --repo mrturo-pf/<name> --head <branch> --base main --title "<title>" --body "<body>" [--draft]`
+
+with no other flag, no short flags, no positionals, no redirections, no path to `gh`, and
+no wrapper (`env`, `xargs`, `uv run`, `bash -c`, `eval`). Title and body are a single line,
+contain no `@`, and do not name protected paths. Add `--draft` unless the brief says
+otherwise. Report the PR URL it prints. Every other `gh` command stays with the user. Pass a commit body as several
 `-m` flags, because multi-line shell input is rejected; follow Conventional Commits in
 English and end with the attribution line from the session. Before a push, apply the
 "GitHub and network operations" section of the root `AGENTS.md` as far as your shell allows
-and report anything you could not do (workflow-run checks need `gh`). Each directory under
+and report anything you could not do (the workflow-run check needs `gh run`, which stays
+blocked, so it remains a user action). Each directory under
 `modules/` is an independent Git repository: run Git commands from the repository they
 affect.
 

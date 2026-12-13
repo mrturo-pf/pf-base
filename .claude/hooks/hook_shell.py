@@ -180,7 +180,9 @@ def unwrap(words: list[str]) -> Unwrapped:
         words = words[index:]
         if not words:
             break
-        name, rest = basename(words[0]), words[1:]
+        # Lowercase only the command word: `ENV`, `Bash`, `Xargs` run the real binary on a
+        # case-insensitive filesystem (the default on macOS). Arguments keep their case.
+        name, rest = basename(words[0]).lower(), words[1:]
         if name == "env" and any(
             short_cluster_has(w, "SC") or w.startswith(("--split", "--chdir")) for w in rest
         ):
@@ -205,7 +207,7 @@ def unwrap(words: list[str]) -> Unwrapped:
             return Unwrapped(env, [], nested)
         else:
             break
-    if words and basename(words[0]) == "find":
+    if words and basename(words[0]).lower() == "find":
         nested.extend(_find_exec_commands(words[1:]))
     return Unwrapped(env, words, nested)
 
