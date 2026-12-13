@@ -240,6 +240,10 @@ repository's settings.
   structured logs, and propagate it unchanged across backend calls and retries. Do not
   create a parallel correlation header. New backend services and clients must adopt
   this contract before release.
+- Trusted caller context: `X-PF-User-*` and `X-PF-Principal-*` headers are set only by
+  `pf-svc-gateway-proxy`, which never forwards caller-supplied `X-PF-*` headers. A backend
+  may make an authorization decision on them only after verifying that the caller is the
+  proxy runtime identity; principals and scopes are defined only in the IMP-029 contract.
 - The GCP API Gateway is the only approved production entry point for `pf-svc-*`
   traffic. External callers and backend-to-backend calls must use the gateway facade;
   direct Cloud Run URLs are restricted to the gateway/proxy path, controlled rollback,
