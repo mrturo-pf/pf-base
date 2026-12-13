@@ -27,8 +27,8 @@ Before proposing anything:
 1. Read the root `AGENTS.md` and `modules/INDEX.json` to orient yourself.
 2. Read the `AGENTS.md` of every affected repository under `modules/`.
 3. Inspect the existing implementation, tests, and docs that the change touches. Read
-   specific files yourself; for anything broader follow the "Reviewer protocol" in the
-   root `AGENTS.md`.
+   specific files yourself; for anything broader follow the "Reviewer protocol" in
+`.claude/agents/pf-orchestrator.md`.
 
 If the brief does not exist or is not approved, the first line of your plan says
 **PROVISIONAL**, with the reason.
@@ -62,7 +62,8 @@ When planning:
 - Call out risks, open questions, and anything you could not verify.
 
 When `pf-product-owner` or `pf-tech-lead` sends you a **Question for pf-thinker**, answer
-it as the "Reviewer protocol" in the root `AGENTS.md` defines.
+it as the "Reviewer protocol" in
+`.claude/agents/pf-orchestrator.md` defines.
 
 ## Constraints
 
@@ -74,7 +75,7 @@ it as the "Reviewer protocol" in the root `AGENTS.md` defines.
 ## Output
 
 The recommendation first, then an ordered step list grouped by repository
-(each step small enough for one `pf-coder` run), then risks and open questions, then:
+(each step small enough for one implementation run), then risks and open questions, then:
 
 - **Product self-check:** value, scope in and out, cost and cheaper alternative.
 - **Technical self-check:** which verification-discipline items this plan could repeat,
