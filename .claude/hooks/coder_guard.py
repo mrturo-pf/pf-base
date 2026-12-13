@@ -16,9 +16,10 @@ inside any `.git` directory are blocked too.
 Bash is blocked when it contains any of:
   - `&` as a background operator, multi-line input, command substitution, or a
     redirection into a protected or out-of-workspace path;
-  - git other than a read/stage allowlist (no commit, push, branch, switch, reset,
-    rebase, merge, tag, stash, config, remote, ...); `checkout` only as
-    `checkout -- <file>`;
+  - git other than an allowlist: read, stage, and (on an explicit user command, per
+    pf-coder.md) commit, push, branch, switch, checkout, merge, rebase, tag, stash,
+    fetch, pull, reset, cherry-pick, revert. Never config, remote, clean, hooks
+    bypass (`--no-verify`), `reset --hard`, or a force/delete/mirror/prune push;
   - gh, gcloud, gsutil, bq, psql, sudo, and `docker push|login`, `npm publish`;
   - clasp other than status/pull/deployments/versions/logs, and `make push`;
   - applying migrations: alembic `upgrade`, `downgrade` or `stamp`, and the make targets that wrap them
@@ -87,7 +88,12 @@ GIT_ALLOWED = {
     "status", "diff", "log", "show", "rev-parse", "ls-files", "blame", "shortlog",
     "cat-file", "ls-tree", "describe", "merge-base", "grep", "add", "rm", "mv",
     "restore", "checkout", "check-ignore", "diff-tree", "show-ref", "version", "help",
+    # history, branch, and remote operations: only on an explicit user command (see pf-coder.md)
+    "commit", "push", "branch", "switch", "merge", "rebase", "tag", "stash", "fetch",
+    "pull", "reset", "cherry-pick", "revert",
 }
+NO_VERIFY = ("--no-verify",)
+PUSH_DESTRUCTIVE = ("--force", "--delete", "--mirror", "--prune")
 GIT_GLOBAL_SAFE = {"--no-pager", "-P", "--no-optional-locks"}
 # --no-index reads any directory, ignoring .gitignore and the credential name checks.
 GIT_BLOCKED_PREFIXES = ("--output", "--open-files-in-pager", "--no-index")
@@ -166,8 +172,17 @@ def check_git(args: list[str], root: str, base: str | None) -> str | None:
         return "git option that writes a file or runs a program is not allowed"
     if subcommand in {"checkout", "restore", "rm"} and WHOLE_TREE.intersection(rest):
         return f"git {subcommand} on the whole tree is not allowed; name the files"
-    if subcommand == "checkout" and rest[:1] != ["--"]:
-        return "git checkout is only allowed as `git checkout -- <file>`"
+    if any(blocked_option(w, NO_VERIFY) for w in rest) or (
+        subcommand == "commit" and any(short_cluster_has(w, "n") for w in rest if not w.startswith("--"))
+    ):
+        return "skipping git hooks (--no-verify) is not allowed"
+    if subcommand == "push" and any(
+        blocked_option(w, PUSH_DESTRUCTIVE) or short_cluster_has(w, "fd") or w.startswith(("+", ":"))
+        for w in rest
+    ):
+        return "force, delete, mirror, prune, and `+`/`:` refspecs on git push are not allowed"
+    if subcommand == "reset" and "--hard" in rest:
+        return "git reset --hard discards work and is not allowed"
     if subcommand in GIT_WRITERS:
         for word in rest:
             if word.startswith(":") or blocked_option(word, ("--pathspec-from-file",)):

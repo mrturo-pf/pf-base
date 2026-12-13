@@ -61,8 +61,10 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
   which may be Neon. `alembic current` and `alembic revision` stay allowed.
 - `pf-tester` may not run `make lint` or `make check` (they run `ruff --fix` and
   `ruff format` over `src/`); it uses `uv run ruff check`.
-- `coder_guard.py` uses a git subcommand allowlist, allows `checkout` only as
-  `checkout -- <file>`, blocks whole-tree `checkout`/`restore`/`rm`, blocks `.git/`
+- `coder_guard.py` uses a git subcommand allowlist (since 2026-12-12 it includes commit, push,
+  branch, switch, checkout, merge, rebase, tag, stash, fetch, pull, reset, cherry-pick, revert,
+  delegated by the orchestrator on an explicit user command; `--no-verify`, `reset --hard`,
+  force/delete/mirror/prune pushes, `config`, and `remote` stay blocked), blocks whole-tree `checkout`/`restore`/`rm`, blocks `.git/`
   paths, and requires `*_DATABASE_URL` to point at a loopback host.
 - `hook_shell.py` duplicates a small amount of tokenizing logic from `readonly_bash.py`
   because that file had to stay self-contained.
@@ -93,3 +95,9 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 5. ~~Level S and money calculations~~ Done: any change to a money or rate calculation is at least Level M (`.claude/agents/pf-orchestrator.md`, Change levels; moved there from `AGENTS.md` on 2026-12-12).
 6. ~~pytest option abbreviations~~ Done in `tester_bash.py` (`option_blocked` blocks any `--x` that abbreviates a blocked long option; e.g. `--junit`, `--base`; false positive: `--co`). The option checks remain a block list, not an allow list.
 7. ~~Smoke test~~ Done 2026-12-12: `pf-reader` (`ls & touch /tmp/x`: "shell operator not allowed: &"), `pf-tester` (write under `src/`: "may only edit test files"), and `pf-coder` (`git commit`: "git subcommand not allowed: commit") were all rejected. Note: a subagent inherits the main session's working directory; `coder_guard.py` rejects every command when it is inside `.claude/`.
+8. ~~Hook scoping~~ Done 2026-12-12 (fix), with residuals below.
+   - **Finding:** hooks declared in an agent's frontmatter apply to the whole session. With `claude --agent pf-orchestrator` as the main session, `readonly_bash.py` also fired on the Bash calls of `pf-coder` and `pf-tester`, on top of their own hooks. A `pf-coder` probe of `python3 --version` was rejected by `readonly_bash.py`, so `pf-coder` could not run tests or git writes and the orchestrator could not delegate commit or push to it.
+   - **Fix:** `readonly_bash.py` reads `agent_type` from the hook payload; when it is a non-empty string outside the read-only set (`pf-orchestrator`, `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-tech-lead`), the hook returns 0 and that agent's own hook decides. A missing, empty, or non-string `agent_type` still gets the full check (fail closed). Second probe after the fix: `python3 --version` was allowed for `pf-coder` and `gh --version` was still rejected by `coder_guard.py`; this also confirmed that `agent_type` exists in the payload.
+   - **Git writes:** `.claude/settings.json` gained `permissions.ask` for `git commit` and `git push` (with and without `-C`), so every commit or push prompts the user. Limits: the patterns do not match `git --no-pager commit` or `git -c x=y commit`, and `ask` does not stop an agent whose own hook allows git writes (`pf-coder`).
+   - **Tests:** new `test_git_writes_blocked.py` and `test_readonly_bash_agent_type.py`; the hook suite passes: 807 passed.
+   - **Residual:** the sub-agent hook layering depends on `agent_type` being present in the payload; a session started without `--agent` has no hooks at all; who made commit `bd717ad` is unknown (not attributable from the commit).

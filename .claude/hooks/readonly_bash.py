@@ -69,6 +69,9 @@ RG_OPEN_PREFIXES = ("--hidden", "--no-ignore", "--unrestricted", "--glob", "--ig
 # uniq options that take a separate numeric argument.
 UNIQ_ARG_OPTIONS = {"-f", "-s", "-w"}
 
+# Agents this hook guards. Any other named agent has its own hook (coder_guard, tester_bash).
+READ_ONLY_AGENTS = {"pf-orchestrator", "pf-reader", "pf-thinker", "pf-reviewer", "pf-tech-lead"}
+
 SEPARATOR_TOKENS = {"|", "&&", "||", ";"}
 # Harmless stderr redirections, removed before tokenizing.
 ALLOWED_REDIRECTIONS = re.compile(r"(?<!\S)2>(?:/dev/null|&1)(?=\s|$|[;|&])")
@@ -294,6 +297,10 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except json.JSONDecodeError:
         return block("unreadable hook input; blocking")
+    # Session-wide frontmatter hooks also fire inside other subagents; those have their own hook.
+    agent_type = payload.get("agent_type") if isinstance(payload, dict) else None
+    if isinstance(agent_type, str) and agent_type and agent_type not in READ_ONLY_AGENTS:
+        return 0
     command = (payload.get("tool_input") or {}).get("command", "")
     if not isinstance(command, str):
         return block("unexpected hook input; blocking")
