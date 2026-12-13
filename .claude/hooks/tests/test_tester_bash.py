@@ -166,6 +166,15 @@ BLOCKED = [
     "curl https://example.com",
     "gh pr list",
     "rg --pre sh foo .",
+    # A program is matched by its bare name: a path could be a script planted under tests/.
+    "modules/pf-svc-income/tests/make test",
+    "/tmp/x/make test",
+    "./uv run pytest",
+    "/tmp/x/npx jest",
+    "modules/pf-svc-income/tests/cd .",
+    "./cd modules",
+    "git -C ../gcp-scheduler-runner status",  # tester paths stay inside the workspace
+    "git -C modules/pf-db -C ../gcp-scheduler-runner status",  # a second -C is cumulative
     # Shell constructs.
     "ls & touch x",
     "ls; touch x",

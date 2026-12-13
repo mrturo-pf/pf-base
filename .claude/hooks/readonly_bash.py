@@ -28,9 +28,11 @@ GIT_READ_ONLY = {
     "log", "status", "diff", "show", "rev-parse", "ls-files", "blame", "shortlog",
     "cat-file", "ls-tree", "describe", "merge-base",
 }
-# Options before the git subcommand that are safe. `-C <path>` is also allowed when the
-# path resolves inside the workspace (CLAUDE_PROJECT_DIR), so an agent can read the diff
-# of `modules/<repo>`. Anything else (-c, --exec-path, --git-dir, --work-tree,
+# Options before the git subcommand that are safe. One `-C <path>` is also allowed (git
+# applies repeated ones cumulatively) when the path resolves inside the workspace
+# (CLAUDE_PROJECT_DIR) or is the sibling `../gcp-scheduler-runner` checkout (owner-approved),
+# always with read-only subcommands.
+# Anything else (-c, --exec-path, --git-dir, --work-tree,
 # --config-env, ...) is blocked.
 GIT_GLOBAL_ALLOWED = {"--no-pager"}
 # git options that write a file or run an external program.
@@ -44,8 +46,8 @@ TAIL_BLOCKED_PREFIXES = ("--follow", "--retry")
 # Credential file names. Only path-shaped parts are checked (no regex characters), so a
 # search pattern such as `credentials` or `\.pem` is not a false positive.
 SECRET_NAME = re.compile(
-    r"^\.env(?!\.(?:example|sample|template)$)|^\.(?:npmrc|netrc|pgpass)$|^id_(?:rsa|dsa|ecdsa|ed25519)"
-    r"|\.(?:pem|key|p12|pfx|jks|tfvars|tfstate|env)$|^\.pypirc$|^\.clasprc|^(?:adc\.json|access_tokens\.db)$"
+    r"^\.env(?!\.(?:example|sample|template)$)|^\.(?:npmrc|netrc|pgpass|htpasswd)$|^id_(?:rsa|dsa|ecdsa|ed25519)"
+    r"|\.(?:pem|key|p12|pfx|jks|p8|keystore|tfvars|tfstate|env)$|(?:(?:^|[-_.])keys?|(?-i:[a-z]Key))\.json$|^\.pypirc$|^\.clasprc|^(?:adc\.json|access_tokens\.db)$"
     r"|(?:^|[-_.])credentials?\.(?:json|ya?ml|toml|ini|conf|cfg|db|csv|txt|xml|properties)$",
     re.IGNORECASE,
 )
@@ -151,12 +153,32 @@ def inside_workspace(path: str) -> bool:
     return target == real_root or target.startswith(real_root + os.sep)
 
 
+RUNNER_SIBLING = "gcp-scheduler-runner"
+
+
+def inside_runner(path: str) -> bool:
+    """True when `path` is the sibling runner checkout or below it (read-only `git -C`)."""
+    root = os.environ.get("CLAUDE_PROJECT_DIR", "")
+    if not root:
+        return False
+    runner = os.path.realpath(os.path.join(root, "..", RUNNER_SIBLING))
+    target = os.path.realpath(os.path.join(root, os.path.expanduser(path)))
+    return target == runner or target.startswith(runner + os.sep)
+
+
 def check_git(args: list[str]) -> str | None:
     index = 0
+    seen_dir = False
     while index < len(args) and args[index].startswith("-"):
         if args[index] == "-C":
-            if index + 1 >= len(args) or not inside_workspace(args[index + 1]):
-                return "git -C is only allowed for a path inside the workspace"
+            # git applies repeated -C cumulatively; each operand is checked on its own, so allow one.
+            if seen_dir:
+                return "git -C may be given only once"
+            seen_dir = True
+            if index + 1 >= len(args) or not (
+                inside_workspace(args[index + 1]) or inside_runner(args[index + 1])
+            ):
+                return "git -C is only allowed for a path inside the workspace or the sibling runner"
             index += 2
             continue
         if args[index] not in GIT_GLOBAL_ALLOWED:
@@ -220,8 +242,14 @@ def secret_argument(command: str, args: list[str]) -> str | None:
 
 def credential_problem(command: str, args: list[str]) -> str | None:
     """Reason a command would read a credential file, or None. Shared with coder_guard.py."""
-    if secret_argument(command, args):
-        return "reading credential files (.env*, *.pem, *.key, credentials, secrets/, globs) is not allowed"
+    secret = secret_argument(command, args)
+    if secret and GLOB_CHARS & set(secret):
+        return (
+            f"glob `{secret}` may match a credential file (.env*, *.pem, *.key, ...); "
+            "if it is not one, name the files instead (rg or ls can list them)"
+        )
+    if secret:
+        return "reading credential files (.env*, *.pem, *.key, credentials, secrets/) is not allowed"
     if command == "diff" and any(w.startswith("--rec") or short_cluster_has(w, "r") for w in args):
         return "recursive diff can read credential files; name the files"
     if command == "rg" and (

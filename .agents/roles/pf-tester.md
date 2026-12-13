@@ -24,6 +24,8 @@ Rules:
   `tests/*.test.js`) and `modules/pf-svc-common/scripts/tests/`. One owner-approved exception outside the workspace:
   `.py` files under the sibling `../gcp-scheduler-runner/test/`, which you may also run with
   that repository's `.venv/bin/python -m pytest`, `black --check`, and `isort --check-only`.
+  The guard accepts only the absolute form (`<workspace>/../gcp-scheduler-runner/.venv/bin/python -m pytest -q
+  <absolute path under its test/>`), with no `cd` and no environment prefix.
   `postman/` has no test
   directory, so it is not yours. The active runtime guard enforces this. Never modify production code,
   docs, or configuration, and never create symlinks.
