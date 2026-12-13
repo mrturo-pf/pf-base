@@ -167,13 +167,13 @@ alternatives considered.
 
 ## Agent delegation
 
-Delegation to the project subagents in `.claude/agents/` is owned by the
-`pf-orchestrator` agent, defined in `.claude/agents/pf-orchestrator.md`, which is the
-single source for the agent roster, hook enforcement, change levels (S, M, L), flows,
-handoffs, reviewer protocol, parallelism, stop rules, and delegation rules. Start Claude
-Code from the workspace root (`pf/`) as `claude --agent pf-orchestrator` and let it run
-the other agents; do not restate those rules here or in another file. When this file or a
-subrepository file needs a delegation rule, link to the orchestrator.
+Delegation to the project agents is defined by the canonical role bodies in
+`.agents/roles/`, with `pf-orchestrator` as the owner of the agent roster, change levels
+(S, M, L), flows, handoffs, reviewer protocol, parallelism, stop rules, and delegation
+rules. Runtime-specific adapters load those roles and enforce their available tool and
+permission controls; do not restate the role rules here or in another file. When this
+file or a subrepository file needs a delegation rule, link to the canonical orchestrator
+role.
 
 The ecosystem rules the orchestrator enforces stay in this file: ownership boundaries,
 the cross-repository change protocol, the shared rules, the documentation contracts, and
@@ -300,9 +300,10 @@ runs or runs from another branch or workflow. Verify each cancellation before pu
 then monitor the new run by its exact SHA or run ID (for example with `gh run watch`).
 Manual deployment approval always requires explicit user authorization.
 
-`pf-coder` may run only `gh pr create`, in the allowlisted form, on an explicit user
-command; every other `gh` command, including the pre-push workflow-run check, stays with
-the user. Details: `.claude/agents/pf-orchestrator.md` and `.claude/hooks/coder_guard.py`.
+`pf-coder` may run only the explicitly approved pull-request operation, in the
+runtime's allowlisted form, on an explicit user command; every other GitHub operation,
+including the pre-push workflow-run check, stays with the user. Details: the canonical
+`.agents/roles/pf-orchestrator.md` role and the active runtime adapter's permission guard.
 
 If GitHub is unreachable, retry a couple of times with a short wait and stop; never
 loop indefinitely, and never assume a push, cancellation, or approval check succeeded
