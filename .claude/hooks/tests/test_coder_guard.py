@@ -85,17 +85,39 @@ def test_edit_allows_relative_path_from_cwd(workspace):
     [
         ".claude/agents/pf-coder.md",
         ".claude/hooks/coder_guard.py",
+        ".claude/hooks/readonly_bash.py",
+        ".claude/hooks/hook_shell.py",
+        ".claude/hooks/tests/test_coder_guard.py",
+        ".claude/hooks/tests/test_coder_guard_gh.py",
         ".claude/settings.json",
-        "improvements/records/IMP-1/plan.md",
-        "improvements/records/IMP-2/brief.md",
-        "modules/pf-svc-income/link_to_claude/hooks/x.py",
-        "modules/pf-svc-income/link_to_records/IMP-1/plan.md",
-        "modules/pf-svc-income/src/../../../.claude/x",
+        ".claude/settings.local.json",
+        ".Claude/hooks/CODER_GUARD.py",
+        "modules/pf-svc-income/link_to_claude/hooks/coder_guard.py",
+        "modules/pf-svc-income/src/../../../.claude/settings.json",
         "modules/pf-svc-income/.git/hooks/pre-commit",
     ],
 )
 def test_edit_blocks_protected_paths(workspace, tool, relative):
     assert run_guard(tool, {"file_path": str(workspace / relative)}, workspace) == 2
+
+
+@pytest.mark.parametrize("tool", ["Edit", "Write"])
+@pytest.mark.parametrize(
+    "relative",
+    [
+        ".claude/agents/pf-reader.md",
+        ".claude/hooks/tester_bash.py",
+        ".claude/hooks/tests/test_hooks.py",
+        ".claude/x",
+        "improvements/records/IMP-1/plan.md",
+        "improvements/records/IMP-2/brief.md",
+        "modules/pf-svc-income/link_to_claude/hooks/x.py",
+        "modules/pf-svc-income/link_to_records/IMP-1/plan.md",
+        "modules/pf-svc-income/src/../../../.claude/x",
+    ],
+)
+def test_edit_allows_claude_and_records_except_the_guard(workspace, tool, relative):
+    assert run_guard(tool, {"file_path": str(workspace / relative)}, workspace) == 0
 
 
 @pytest.mark.parametrize("path", ["/etc/hosts", "../gcp-scheduler-runner/job.yaml", "~/.zshrc"])
@@ -228,9 +250,6 @@ BLOCKED_COMMANDS = [
     "find . -${NOPE}delete",
     "cd / && rm -rf tmp/x",
     "cd /etc && echo x > hosts",
-    "cp x improvements/./records/IMP-1/plan.md",
-    "cp x improvements//records/IMP-1/plan.md",
-    "cp x improvements/x/../records/IMP-1/plan.md",
     "git grep --open=sh pat",
     "git log --out=x.txt",
     "git checkout -- .",
@@ -254,8 +273,7 @@ BLOCKED_COMMANDS = [
     "/usr/bin/g?t push",
     "export PF_SVC_USER_DATABASE_URL=postgresql://u:p@prod.neon.tech/x && make test",
     "make test DATABASE_URL=postgresql://u:p@prod.neon.tech/x",
-    "echo x > .Claude/hooks/x.py",
-    "cat IMPROVEMENTS/Records/x.md",
+    "echo x > ../../.Claude/hooks/coder_guard.py",
     "git config user.name x",
     "git remote add origin https://example.com/x.git",
     "git ci -m x",
@@ -265,7 +283,6 @@ BLOCKED_COMMANDS = [
     "git -c core.pager=sh log",
     "git --git-dir=/tmp/x log",
     "git -C /tmp log",
-    "git -C .claude status",
     # wrappers must not hide a blocked command
     "env git config user.name x",
     "command git remote add x y",
@@ -313,15 +330,15 @@ BLOCKED_COMMANDS = [
     "make local-up-real",
     "make -C ../pf-db migrate",
     # protected paths named as an argument
-    "cat .claude/agents/pf-coder.md",
-    "sed -i s/a/b/ .claude/hooks/coder_guard.py",
-    "cp x improvements/records/IMP-1/plan.md",
-    "mv a ../../.claude/x",
-    "ls improvements/records",
-    "git add .claude",
-    "echo hi > .claude/x",
-    "echo hi >> improvements/records/IMP-1/plan.md",
-    "echo hi > link_to_claude/x",
+    "sed -i s/a/b/ ../../.claude/hooks/coder_guard.py",
+    "sed -i s/a/b/ ../../.claude/hooks/readonly_bash.py",
+    "cp x ../../.claude/agents/pf-coder.md",
+    "mv a ../../.claude/settings.json",
+    "rm -r ../../.claude/hooks",
+    "rm -r ../../.claude",
+    "git rm -r ../../.claude/hooks",
+    "echo hi > ../../.claude/settings.local.json",
+    "echo hi > link_to_claude/hooks/coder_guard.py",
     # shell constructs
     "ls & touch x",
     "ls &touch x",
@@ -351,18 +368,36 @@ def test_bash_blocks_forbidden_commands(workspace, command):
 
 
 def test_edit_blocks_protected_paths_case_insensitively(workspace):
-    for relative in (".Claude/hooks/x.py", "improvements/Records/IMP-1/plan.md"):
+    for relative in (".Claude/hooks/coder_guard.py", ".CLAUDE/Settings.JSON"):
         assert run_guard("Write", {"file_path": str(workspace / relative)}, workspace) == 2
+    assert run_guard("Write", {"file_path": str(workspace / "improvements/Records/IMP-1/plan.md")}, workspace) == 0
 
 
 def test_blocks_nul_byte_instead_of_crashing(workspace):
     assert run_guard("Edit", {"file_path": "src/a\u0000b.py"}, workspace) == 2
 
 
-def test_bash_blocks_when_cwd_is_protected(workspace):
+def test_bash_allows_cwd_in_claude_and_records_but_not_their_guard_files(workspace):
     cwd = workspace / "improvements/records/IMP-1"
-    assert run_guard("Bash", {"command": "ls"}, workspace, cwd) == 2
-    assert run_guard("Bash", {"command": "ls"}, workspace, workspace / ".claude") == 2
+    assert run_guard("Bash", {"command": "ls"}, workspace, cwd) == 0
+    assert run_guard("Bash", {"command": "ls"}, workspace, workspace / ".claude") == 0
+    assert run_guard("Bash", {"command": "rm hooks/coder_guard.py"}, workspace, workspace / ".claude") == 2
+
+
+@pytest.mark.parametrize("command", [
+    "cp x improvements/records/IMP-1/plan.md",
+    "cp x improvements/./records/IMP-1/plan.md",
+    "ls improvements/records",
+    "git add .claude",
+    "git -C .claude status",
+    "cat .claude/agents/pf-coder.md",
+    "mv a ../../.claude/x",
+    "echo hi > .claude/x",
+    "echo hi >> improvements/records/IMP-1/plan.md",
+    "echo hi > link_to_claude/x",
+])
+def test_bash_allows_claude_and_records_except_the_guard(workspace, command):
+    assert bash(command, workspace) == 0
 
 
 def test_bash_blocks_when_cwd_is_outside_workspace(workspace, tmp_path):

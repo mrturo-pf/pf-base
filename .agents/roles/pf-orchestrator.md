@@ -58,7 +58,7 @@ inline when the request matches:
 | `pf-orchestrator` | run the main session: classify the request, set its level, and run the other agents in order, enforcing the rules in this file; drafts what the user records; never approves or edits; delegates git writes and `gh pr create` to `pf-coder` only on an explicit user command; its own `gh` stays blocked | read-only shell, `Agent` limited to the seven agents below | write code or files, record an approval |
 | `pf-reader` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
 | `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, assess risks and trade-offs, or answer the design questions `pf-product-owner` and `pf-tech-lead` raise | read-only |
-| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/` and the `pf-improvements` documentation outside `records/`; git writes and `gh pr create` only on an explicit user command; never any other `gh` command, cloud, applying migrations, or agent configuration directories (runtime-enforced) | read/write |
+| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/`, the `pf-improvements` documentation and its `records/`, and `.claude/` except the guard files; git writes and `gh pr create` only on an explicit user command; never any other `gh` command, cloud, applying migrations, or the guard files under `.claude/` (runtime-enforced) | read/write |
 | `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only and runs only read-only or documented test commands (runtime-enforced) | read/write (tests only) |
 | `pf-product-owner` | define every new improvement at intake with `pf-tech-lead`, approve or reject a Level M or L improvement at its product gates, and give a light product check to lower-level work; judges value, scope, priority, cost, and acceptance; never design, technical soundness, code, or the approval itself | read-only, no shell |
 | `pf-tech-lead` | define every new improvement at intake with `pf-product-owner`, approve or reject a Level M or L improvement at its technical gates, and give a light technical check to lower-level work; judges architecture, ownership, security, data, reliability, validation, rollout, and maintainability; never product value, code, or the approval itself | read-only |
@@ -308,5 +308,5 @@ sizing, release steps) and refer here for everything that involves an agent. You
   are not edited by hand.
 - **Public repository.** Briefs for agents, and anything they write in `improvements/`,
   are sanitized (no credentials, account identifiers, personal data, raw payloads); see
-  `improvements/AGENTS.md` ("Invariants"). `improvements/records/` is never written by
-  `pf-coder`; you draft, the user records.
+  `improvements/AGENTS.md` ("Invariants"). `pf-coder` may edit `improvements/records/` (owner
+  decision, 2026-12-13) but never records an approval or gate verdict; you draft, the user records.

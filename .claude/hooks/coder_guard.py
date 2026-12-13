@@ -9,9 +9,10 @@ branch protection, the absence of credentials in the workspace, and the post-run
 check proposed in docs/agents/scope-check-proposal.md.
 
 Edit/Write: the target, after resolving symlinks, must be inside the workspace
-(`CLAUDE_PROJECT_DIR`) and outside `.claude/` and `improvements/records/` (only the
-human records `Approved:`, and the main session writes the plan's change log). Paths
-inside any `.git` directory are blocked too.
+(`CLAUDE_PROJECT_DIR`). `.claude/` and `improvements/records/` are editable (owner decision,
+2026-12-13) except the guard itself: `settings*.json`, `agents/pf-coder.md`, `hooks/coder_guard.py`,
+`hooks/readonly_bash.py`, `hooks/hook_shell.py` and their tests (`GUARD_FILES`); file-writing commands
+may not name the folders that hold them (`GUARD_DIRS`). Paths inside any `.git` directory are blocked too.
 
 Bash is blocked when it contains any of:
   - `&` as a background operator, multi-line input, command substitution, or a
@@ -27,7 +28,7 @@ Bash is blocked when it contains any of:
     (`make migrate|rollback|stamp|local-up-real|local-restart-real`): pf-db documents
     `make migrate` but it runs against whatever `DATABASE_URL` the environment holds,
     so it is not provably local;
-  - any argument that names `.claude/` or `improvements/records/`;
+  - a file-writing command or redirection aimed at a guard file or the folders holding it;
   - file-writing commands (cp, mv, rm, tee, touch, mkdir, sed -i, ...) aimed outside
     the workspace;
   - a `*_DATABASE_URL=` assignment whose host is not loopback.
@@ -88,10 +89,19 @@ except Exception as import_error:
     print(f"coder_guard: cannot load helpers ({type(import_error).__name__}); blocking", file=sys.stderr)
     sys.exit(2)
 
-PROTECTED = (".claude", "improvements/records")
-PROTECTED_MENTION = re.compile(
-    r"(?:^|[/=])\.claude(?:/|$)|improvements/records(?:/|$)", re.IGNORECASE
+# Owner decision (2026-12-13): pf-coder may edit `.claude/` and `improvements/records/`, except
+# the files that make this guard work (below). Nothing else is path-protected.
+PROTECTED: tuple[str, ...] = ()
+# The guard, the helpers it imports, its tests, the settings that register it, and the adapter whose
+# frontmatter attaches it: editing any of them would let the agent lift its own limits.
+GUARD_FILES = re.compile(
+    r"^\.claude/(?:settings[^/]*\.json|agents/pf-coder\.md"
+    r"|hooks/(?:coder_guard|readonly_bash|hook_shell)\.py"
+    r"|hooks/tests/test_(?:coder_guard|hook_shell)[^/]*\.py)$"
 )
+# Directories that contain those files: a file-writing command on one could delete or replace them.
+GUARD_DIRS = {".claude", ".claude/agents", ".claude/hooks", ".claude/hooks/tests"}
+GUARD_MESSAGE = "the guard, its helpers, tests and settings, and pf-coder.md are not editable by pf-coder"
 ANY_DATABASE_URL = re.compile(r"(?:^|[\s;&|])(?:export\s+)?[A-Z0-9_]*DATABASE_URL=")
 
 BLOCKED_COMMANDS = {
@@ -106,8 +116,6 @@ GH_UNSET_ALLOWED = {
 GH_REQUIRED_FLAGS = ("--repo", "--head", "--base", "--title", "--body")
 GH_REPO = re.compile(r"mrturo-pf/[A-Za-z0-9][A-Za-z0-9._-]*")
 GH_HEAD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
-# Stricter than PROTECTED_MENTION: a title or body is prose, so the path may follow a space.
-GH_TEXT_PROTECTED = re.compile(r"\.claude(?:/|$|\s)|improvements/records", re.IGNORECASE)
 GH_ASK_REASON = "pf-coder wants to open a pull request; confirm the user commanded it"
 GIT_ALLOWED = {
     "status", "diff", "log", "show", "rev-parse", "ls-files", "blame", "shortlog",
@@ -212,7 +220,7 @@ def check_git(args: list[str], root: str, base: str | None) -> str | None:
         for word in rest:
             if word.startswith(":") or blocked_option(word, ("--pathspec-from-file",)):
                 return f"git pathspec magic or a pathspec file on `git {subcommand}` cannot be checked: {word}"
-            problem = contract_write_problem(word, root, base)
+            problem = contract_write_problem(word, root, base) or guard_write_problem(word, root, base, True)
             if problem:
                 return problem
     return None
@@ -226,6 +234,20 @@ def check_clasp(args: list[str]) -> str | None:
         return "clasp option not allowed"
     if subcommand not in CLASP_ALLOWED:
         return f"clasp {subcommand} publishes or changes a remote project and is not allowed"
+    return None
+
+
+def guard_write_problem(word: str, root: str, base: str | None, directories: bool = False) -> str | None:
+    """Reason `word` (a path, or `opt=path`) is a guard file, or with `directories` a folder holding one."""
+    if not root:
+        return None
+    for candidate in ([] if word.startswith("-") else [word]) + ([word.split("=", 1)[1]] if "=" in word else []):
+        expanded = os.path.expanduser(candidate)
+        if not os.path.isabs(expanded):
+            expanded = os.path.join(base or root, expanded)
+        relative = os.path.relpath(os.path.realpath(expanded), os.path.realpath(root)).replace("\\", "/").casefold()
+        if GUARD_FILES.match(relative) or (directories and relative in GUARD_DIRS):
+            return f"{GUARD_MESSAGE}: {word}"
     return None
 
 
@@ -296,8 +318,6 @@ def gh_flag_problem(args: list[str]) -> str | None:
             return f"gh pr create {flag} must be a non-empty single line"
         if "@" in text:
             return f"gh pr create {flag} may not contain @ (it notifies a real person)"
-        if GH_TEXT_PROTECTED.search(text):
-            return f"gh pr create {flag} may not name .claude/ or improvements/records/"
     return None
 
 
@@ -378,7 +398,7 @@ def check_words(words: list[str], root: str, base: str | None, allow_gh: bool = 
         for word in args:
             if outside_workspace(word, root, base):
                 return f"file-writing command aimed outside the workspace: {word}"
-            problem = contract_write_problem(word, root, base)
+            problem = contract_write_problem(word, root, base) or guard_write_problem(word, root, base, True)
             if problem:
                 return problem
     return None
@@ -391,7 +411,7 @@ def check_segment(segment: Segment, root: str, base: str | None, depth: int, all
         problem = path_problem(target, root, base, PROTECTED)
         if problem:
             return f"redirection target not allowed: {problem}"
-        problem = contract_write_problem(target, root, base)
+        problem = contract_write_problem(target, root, base) or guard_write_problem(target, root, base)
         if problem:
             return problem
     for target in segment.read_targets:
@@ -408,8 +428,6 @@ def check_segment(segment: Segment, root: str, base: str | None, depth: int, all
     if problem:
         return problem
     for word in segment.words + segment.read_targets + segment.write_targets:
-        if PROTECTED_MENTION.search(word) or PROTECTED_MENTION.search(posixpath.normpath(word)):
-            return f"arguments may not name .claude/ or improvements/records/: {word}"
         if basename(word) == "push-target.sh":
             return "push-target.sh publishes to Apps Script and is not allowed"
     if unwrapped.words:
@@ -458,7 +476,7 @@ def check_bash(command: str, root: str, cwd: str | None) -> str | None:
 
 
 def check_edit(path: str, root: str, cwd: str | None) -> str | None:
-    return path_problem(path, root, cwd, PROTECTED) or contract_write_problem(path, root, cwd)
+    return path_problem(path, root, cwd, PROTECTED) or contract_write_problem(path, root, cwd) or guard_write_problem(path, root, cwd)
 
 
 def ask_user(reason: str) -> int:
