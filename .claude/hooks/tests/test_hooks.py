@@ -236,6 +236,7 @@ def test_readonly_blocks_credential_files(command):
         "rg -M 200 process.env docs",
         "rg config.key README.md",
         "cat modules/pf-sheets/scripts/generate-clasp-credentials.sh",
+        "cat monkey.json",  # `key.json` needs a separator before it; pins the regex against widening
     ])
 def test_readonly_allows_non_credential_files(command):
     assert run_hook("readonly_bash.py", {"command": command}) == 0
