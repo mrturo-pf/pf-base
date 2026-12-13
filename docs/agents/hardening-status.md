@@ -61,8 +61,10 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
   which may be Neon. `alembic current` and `alembic revision` stay allowed.
 - `pf-tester` may not run `make lint` or `make check` (they run `ruff --fix` and
   `ruff format` over `src/`); it uses `uv run ruff check`.
-- `coder_guard.py` uses a git subcommand allowlist, allows `checkout` only as
-  `checkout -- <file>`, blocks whole-tree `checkout`/`restore`/`rm`, blocks `.git/`
+- `coder_guard.py` uses a git subcommand allowlist (since 2026-12-12 it includes commit, push,
+  branch, switch, checkout, merge, rebase, tag, stash, fetch, pull, reset, cherry-pick, revert,
+  delegated by the orchestrator on an explicit user command; `--no-verify`, `reset --hard`,
+  force/delete/mirror/prune pushes, `config`, and `remote` stay blocked), blocks whole-tree `checkout`/`restore`/`rm`, blocks `.git/`
   paths, and requires `*_DATABASE_URL` to point at a loopback host.
 - `hook_shell.py` duplicates a small amount of tokenizing logic from `readonly_bash.py`
   because that file had to stay self-contained.

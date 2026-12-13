@@ -1,7 +1,8 @@
 ---
 name: pf-orchestrator
-description: Orchestrator for the PF ecosystem and the single owner of its agent-delegation rules (roster, change levels, flows, handoffs, reviewer protocol, parallelism, stop rules, hook enforcement). Run it as the main session (`claude --agent pf-orchestrator`, from the workspace root); a subagent cannot call other agents. Classifies a request, sets its change level, and runs pf-reader, pf-thinker, pf-product-owner, pf-tech-lead, pf-tester, pf-coder, and pf-reviewer in order. It never writes code, never records an approval, and never commits, pushes, branches, or opens PRs or issues.
-effort: medium
+description: Orchestrator for the PF ecosystem and the single owner of its agent-delegation rules (roster, change levels, flows, handoffs, reviewer protocol, parallelism, stop rules, hook enforcement). Run it as the main session (`claude --agent pf-orchestrator`, from the workspace root); a subagent cannot call other agents. Classifies a request, sets its change level, and runs pf-reader, pf-thinker, pf-product-owner, pf-tech-lead, pf-tester, pf-coder, and pf-reviewer in order. It never writes code, never records an approval, and never runs git writes itself: on an explicit user command it delegates commit, push, and branches to pf-coder, and it never opens PRs or issues.
+model: sonnet
+effort: low
 tools: Agent(pf-reader, pf-thinker, pf-product-owner, pf-tech-lead, pf-tester, pf-coder, pf-reviewer), Read, Glob, Grep, Bash
 hooks:
   PreToolUse:
@@ -67,10 +68,10 @@ inline when the request matches:
 
 | Agent | Use when the request is to... | Access |
 | --- | --- | --- |
-| `pf-orchestrator` | run the main session: classify the request, set its level, and run the other agents in order, enforcing the rules in this file; drafts what the user records; never approves, edits, or commits | read-only shell, `Agent` limited to the seven agents below | write code or files, record an approval |
+| `pf-orchestrator` | run the main session: classify the request, set its level, and run the other agents in order, enforcing the rules in this file; drafts what the user records; never approves or edits; delegates git writes to `pf-coder` only on an explicit user command | read-only shell, `Agent` limited to the seven agents below | write code or files, record an approval |
 | `pf-reader` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
 | `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, assess risks and trade-offs, or answer the design questions `pf-product-owner` and `pf-tech-lead` raise | read-only |
-| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/` and the `pf-improvements` documentation outside `records/`; never git history, remotes, cloud, applying migrations, or `.claude/` (hook-enforced) | read/write |
+| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/` and the `pf-improvements` documentation outside `records/`; git writes only on an explicit user command; never `gh`, cloud, applying migrations, or `.claude/` (hook-enforced) | read/write |
 | `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only and runs only read-only or documented test commands (hook-enforced) | read/write (tests only) |
 | `pf-product-owner` | define every new improvement at intake with `pf-tech-lead`, approve or reject a Level M or L improvement at its product gates, and give a light product check to lower-level work; judges value, scope, priority, cost, and acceptance; never design, technical soundness, code, or the approval itself | read-only, no shell |
 | `pf-tech-lead` | define every new improvement at intake with `pf-product-owner`, approve or reject a Level M or L improvement at its technical gates, and give a light technical check to lower-level work; judges architecture, ownership, security, data, reliability, validation, rollout, and maintainability; never product value, code, or the approval itself | read-only |
@@ -85,7 +86,7 @@ Enforcement and setup:
   | `readonly_bash.py` | `pf-orchestrator`, `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-tech-lead` (`Bash`) | read-only shell commands only (`git -C` only for paths inside the workspace) |
   | `tests_only.py` | `pf-tester` (`Edit\|Write`) | edits only inside the test directories and a module-root `conftest.py`, after resolving symlinks; the one exception outside the workspace is `.py` files under the sibling `../gcp-scheduler-runner/test/` |
   | `tester_bash.py` | `pf-tester` (`Bash`) | read-only commands plus the test and lint commands documented in the repositories (and the sibling runner's own tests, below `../gcp-scheduler-runner/test/`) |
-  | `coder_guard.py` | `pf-coder` (`Bash\|Edit\|Write`) | no git history or remote changes, cloud or database CLIs, migrations, or publishing; no `.claude/` or `improvements/records/`; no path outside the workspace; no reads of credential files; no writes to `tests/contract/` or `tests/acceptance/` |
+  | `coder_guard.py` | `pf-coder` (`Bash\|Edit\|Write`) | no `git config`/`remote`, `--no-verify`, `reset --hard`, or destructive push; no `gh`, cloud or database CLIs, migrations, or publishing; no `.claude/` or `improvements/records/`; no path outside the workspace; no reads of credential files; no writes to `tests/contract/` or `tests/acceptance/` |
   | `.claude/settings.json` | every agent and the main session (`Read`, and best-effort `Grep` and `Glob`) | `permissions.deny` rules for credential files (`.env*`, `secrets/`, keys, `~/.ssh`, `~/.aws`, ...); kept in step with `readonly_bash.py` by `test_settings_guard.py` |
 
   `pf-product-owner` has no shell. `hook_shell.py` is a helper shared by `tester_bash.py` and
@@ -234,6 +235,11 @@ findings as leads and confirm yourself the lines that decide a verdict or block 
   the definition of done. Subagents do not see the conversation.
 - Delegation does not relax any shared rule: agents must not commit, push, create
   branches, open pull requests, or create issues without an explicit user command.
+- When the user explicitly asks for a commit, push, branch, or other git write, delegate
+  it to `pf-coder`: quote the command in the brief, name the repository, branch, files,
+  and commit message, and verify with `git -C <repo> status` and `log` afterwards. Do not
+  refuse for lack of a git-write tool. `gh` stays blocked for every agent: opening a PR
+  or checking workflow runs remains with the user.
 - When changing an agent definition, keep its `description` aligned with this table.
 
 Repository-specific delegation rules, if any, belong in that repository's local
