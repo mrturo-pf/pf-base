@@ -300,6 +300,10 @@ runs or runs from another branch or workflow. Verify each cancellation before pu
 then monitor the new run by its exact SHA or run ID (for example with `gh run watch`).
 Manual deployment approval always requires explicit user authorization.
 
+`pf-coder` may run only `gh pr create`, in the allowlisted form, on an explicit user
+command; every other `gh` command, including the pre-push workflow-run check, stays with
+the user. Details: `.claude/agents/pf-orchestrator.md` and `.claude/hooks/coder_guard.py`.
+
 If GitHub is unreachable, retry a couple of times with a short wait and stop; never
 loop indefinitely, and never assume a push, cancellation, or approval check succeeded
 because an earlier command in the same sequence did. Report the blocker to the user
