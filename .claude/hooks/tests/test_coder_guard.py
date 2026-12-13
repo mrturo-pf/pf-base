@@ -597,3 +597,15 @@ def test_bash_keeps_reading_and_running_contract_tests(contract_workspace, comma
 def test_git_pathspec_magic_on_writing_subcommands_fails_closed(contract_workspace, command):
     code, stderr = run_guard_stderr(command, contract_workspace)
     assert code == 2 and "pathspec" in stderr.lower(), stderr
+
+
+def test_bash_glob_credential_message_is_the_shared_wording(workspace):
+    result = subprocess.run(
+        [sys.executable, "-I", str(HOOK)],
+        input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "cat modules/pf-svc-income/*.pem"},
+                          "cwd": str(workspace / "modules/pf-svc-income")}),
+        capture_output=True,
+        text=True,
+        env={"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(workspace)},
+    )
+    assert result.returncode == 2 and "may match a credential file" in result.stderr
