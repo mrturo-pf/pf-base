@@ -1,0 +1,45 @@
+"""readonly_bash.main lets other subagents through (they have their own hook) and fails closed."""
+import io
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+HOOKS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOOKS))
+
+import readonly_bash  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def workspace(monkeypatch):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(HOOKS.parent.parent))
+
+
+def run(monkeypatch, command, **extra):
+    payload = {"tool_input": {"command": command}, **extra}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    return readonly_bash.main()
+
+
+@pytest.mark.parametrize("agent", ["pf-coder", "pf-tester"])
+def test_other_subagent_is_allowed(monkeypatch, agent):
+    assert run(monkeypatch, "python3 --version", agent_type=agent) == 0
+
+
+def test_read_only_agent_is_blocked(monkeypatch):
+    assert run(monkeypatch, "python3 --version", agent_type="pf-reader") == 2
+
+
+def test_orchestrator_git_write_is_blocked(monkeypatch):
+    assert run(monkeypatch, "git -C . commit -m x", agent_type="pf-orchestrator") == 2
+
+
+def test_missing_agent_type_is_blocked(monkeypatch):
+    assert run(monkeypatch, "python3 --version") == 2
+
+
+@pytest.mark.parametrize("agent", [5, None, "", ["pf-coder"]])
+def test_invalid_agent_type_is_blocked(monkeypatch, agent):
+    assert run(monkeypatch, "python3 --version", agent_type=agent) == 2
