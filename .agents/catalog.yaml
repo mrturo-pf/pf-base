@@ -1,0 +1,62 @@
+# Shared PF agent catalog. Runtime adapters are generated from .claude/agents/.
+version: 1
+source_directory: .agents/roles
+claude_adapter_directory: .claude/agents
+code_puppy_directory: .wibey/agents
+
+agents:
+  pf-reader:
+    kind: analysis
+    writes_files: false
+    can_delegate: false
+    parallel_safe: true
+  pf-thinker:
+    kind: design
+    writes_files: false
+    can_delegate: false
+    parallel_safe: true
+  pf-product-owner:
+    kind: product_review
+    writes_files: false
+    can_delegate: false
+    parallel_safe: false
+  pf-tech-lead:
+    kind: technical_review
+    writes_files: false
+    can_delegate: false
+    parallel_safe: false
+  pf-tester:
+    kind: testing
+    writes_files: true
+    allowed_scope: tests_only
+    can_delegate: false
+    parallel_safe: false
+  pf-coder:
+    kind: implementation
+    writes_files: true
+    allowed_scope: brief_only
+    can_delegate: false
+    parallel_safe: false
+  pf-reviewer:
+    kind: review
+    writes_files: false
+    can_delegate: false
+    parallel_safe: true
+  pf-orchestrator:
+    kind: orchestration
+    writes_files: false
+    can_delegate: true
+    parallel_safe: false
+
+flows:
+  implementation:
+    - pf-reader
+    - pf-thinker
+    - pf-product-owner
+    - pf-tech-lead
+    - pf-tester
+    - pf-coder
+    - pf-reviewer
+  review:
+    - pf-reader
+    - pf-reviewer
