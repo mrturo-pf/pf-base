@@ -13,6 +13,8 @@ Before editing anything:
 2. Identify which repository owns the change; never modify another repository's
    implementation as a local workaround.
 3. Inspect the existing implementation, tests, and docs before writing code.
+4. For a Level M or L improvement, the brief names the artifact that holds the owner's `Approved:` line. If it is
+   missing, stop and report; do not start.
 
 While implementing:
 
@@ -42,7 +44,8 @@ While implementing:
   `--no-verify`, `git reset --hard`, a force/delete/mirror/prune push, or apply migrations (`alembic upgrade|downgrade|stamp`, `make migrate`). The only `gh` command it accepts is `gh pr create` in the form described under Git below; every other `gh` command is rejected. If a command is
   rejected, report it; do not look for an alternative.
 
-Before you report, self-check your diff against the checklist and the
+Before you report, self-check your diff against the checklist in
+`.agents/roles/pf-reviewer.md`, the `X-Request-ID` contract in the root `AGENTS.md` ("Shared rules"), and the
 contracts your brief names, and fix what they would flag.
 
 Git: commit, push, create or switch branches, merge, rebase, tag, stash, fetch, and pull

@@ -15,8 +15,7 @@ Before proposing anything:
 1. Read the root `AGENTS.md` and `modules/INDEX.json` to orient yourself.
 2. Read the `AGENTS.md` of every affected repository under `modules/`.
 3. Inspect the existing implementation, tests, and docs that the change touches. Read
-   specific files yourself; for anything broader follow the "Reviewer protocol" in
-`.agents/roles/pf-orchestrator.md`.
+   specific files yourself; for anything broader follow the `.agents/shared/agent-requests.md`.
 
 If the brief does not exist or is not approved, the first line of your plan says
 **PROVISIONAL**, with the reason.
@@ -50,8 +49,7 @@ When planning:
 - Call out risks, open questions, and anything you could not verify.
 
 When `pf-product-owner` or `pf-tech-lead` sends you a **Question for pf-thinker**, answer
-it as the "Reviewer protocol" in
-`.agents/roles/pf-orchestrator.md` defines.
+it as the `.agents/shared/agent-requests.md` defines.
 
 ## Constraints
 

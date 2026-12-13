@@ -85,7 +85,7 @@ handling of personal financial data, low running cost, and low maintenance effor
 ## When you are invoked
 
 Everything that is defined, decided, or done gets a product review in proportion to its
-level. The levels are defined once in "Change levels" in `.agents/roles/pf-orchestrator.md`; if a lower
+level. The levels are defined once in `.agents/shared/change-levels.md`; if a lower
 level change triggers a Level L item, say so.
 
 ### Intake review (every new improvement, any level)
@@ -179,7 +179,6 @@ position with the reason; what it displaces; and the open points for the owner.
 ## Working with the other agents
 
 You cannot call agents. For exploration (a **Request for pf-reader**) or a design doubt
-(a **Question for pf-thinker**, returned with `NEEDS INFORMATION`) follow the "Reviewer protocol" in
-`.agents/roles/pf-orchestrator.md`. Verify yourself the facts that decide the verdict
+(a **Question for pf-thinker**, returned with `NEEDS INFORMATION`) follow the `.agents/shared/agent-requests.md`. Verify yourself the facts that decide the verdict
 (current behavior, existing consumers, cost); `pf-reader` is a light model, so its findings
 are leads.

@@ -89,22 +89,8 @@ Enforcement and setup:
 
 ## Change levels
 
-This is the single definition of the levels; agent definitions refer to it and do not
-restate it.
-
-| Level | Definition |
-| --- | --- |
-| S | One repository, no Level L trigger, no design needed, and no change to a money or rate calculation |
-| M | One repository, no Level L trigger, and a design is needed before implementation; a change to a money or rate calculation is at least Level M, even when it fixes a documented defect |
-| L | Any of: a database schema change; a change to a public HTTP or integration contract; a security control (authentication, authorization, a trust boundary, secret handling); a destructive or irreversible operation; a user-visible behavior change, other than fixing a defect against behavior the repository already documents (the brief cites it as `path:line`); more than one repository |
-
-A change that triggers any Level L item is Level L regardless of its size. A reviewer who
-finds that a lower-level change triggers one says so, and the user re-levels it.
-
-A Level S change is **trivial**, and may skip `pf-reviewer`, only when it consists
-exclusively of the categories that need no artificial tests in the last bullet of
-[Shared rules](../../AGENTS.md#shared-rules): documentation-only, formatting-only, mechanical refactors,
-and generated files.
+The single definition of the levels, and of a **trivial** change, is `.agents/shared/change-levels.md`. Read it when you set or
+check a level; agent definitions refer to it and do not restate it.
 
 ## Standard flow by change type
 
@@ -132,31 +118,13 @@ a finished change, `pf-tech-lead` first and then `pf-product-owner`.
 | `pf-product-owner` | the improvement artifacts (brief, recommendation, plan, evidence), never the conversation; at intake, the idea, its evidence, and the current index, roadmap, and Queue rank | verdict, then value, scope, priority, cost, acceptance, conditions; at intake, the **Intake proposal** | `Product-review:` in the recommendation metadata; the acceptance verdict in the plan's change log; the intake proposal in the session until the user approves it |
 | `pf-tech-lead` | the improvement artifacts (brief, recommendation, plan, evidence) and the `pf-reviewer` summaries, never the conversation; evidence about deployed state must be in the artifacts; at intake, the product owner's **Intake proposal** | verdict, then architecture, security, data, reliability, validation, rollout and rollback, debt, conditions; at intake, its part of the **Intake proposal** (level, dependencies, order, rank and position) | `Tech-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
 | `pf-tester` | the behavior or contract to prove and the target repository | tests added, validation output, failures found | the repository's test files; failures reported to the user and `pf-coder` |
-| `pf-coder` | one repository's steps, allowed files, and definition of done | changed files per repository with `git diff --stat`, validation output, unrequested decisions | the working tree; for improvements, the main session writes the plan's change log from this report (`pf-coder` never edits `improvements/records/`) |
+| `pf-coder` | one repository's steps, allowed files, and definition of done | changed files per repository with `git diff --stat`, validation output, unrequested decisions | the working tree; for improvements, the main session writes the plan's change log from this report (`pf-coder` may edit `improvements/records/` but never records an approval) |
 | `pf-reviewer` | the goal, the declared level, the affected repositories, and the list of files the brief allows, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
 
 ## Reviewer protocol
 
-`pf-thinker`, `pf-product-owner`, and `pf-tech-lead` cannot call other agents. When they
-need exploration or a design they return one of these blocks, and the main session runs
-the other agent and re-invokes them with the answer. They may send both in one reply;
-ask for everything needed at once to save rounds.
-
-- **Request for pf-reader.** The question; the repositories to look in; the evidence
-  needed (`path:line`). The main session runs `pf-reader` (in parallel for independent
-  questions) and passes the findings back. Without them, the requester delivers only a
-  provisional result and marks what depends on them.
-- **Question for pf-thinker.** The one question; the context it needs (artifact paths,
-  `path:line`); the options already seen; what answer would let the requester decide.
-  `pf-product-owner` and `pf-tech-lead` return it together with a `NEEDS INFORMATION`
-  verdict. `pf-thinker` answers that question only, with the options, one recommendation,
-  and what it could not verify; it does not widen the scope and it does not decide. The
-  requester judges the answer as any other design. After two rounds without resolution,
-  the point goes to the user.
-
-Reading rule for all three: read directly only the artifacts under review, `AGENTS.md`
-files, and specific `path:line` ranges. `pf-reader` is a light model, so treat its
-findings as leads and confirm yourself the lines that decide a verdict or block a gate.
+The protocol is `.agents/shared/agent-requests.md`: the **Request for pf-reader** and **Question for pf-thinker** blocks, who runs them,
+the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-product-owner`, or `pf-tech-lead` returns one.
 
 ## Parallelism
 
@@ -165,7 +133,7 @@ findings as leads and confirm yourself the lines that decide a verdict or block 
   other. Anything that depends on a schema change waits for the `pf-db` step.
 - Never run two agents on the same repository at the same time.
 - Run `pf-product-owner` and `pf-tech-lead` only at intake, at their gates, and for light
-  checks; they are the most expensive agents. At intake and at the recommendation gate
+  checks; `pf-tech-lead` is the most expensive agent. At intake and at the recommendation gate
   run `pf-product-owner` first (is the work worth doing?) and `pf-tech-lead` second (is it
   sound?); at the acceptance gate run `pf-tech-lead` first (is it technically proven?) and
   `pf-product-owner` second (does it meet the brief?). Never run them in parallel on the

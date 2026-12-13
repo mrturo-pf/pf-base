@@ -18,8 +18,10 @@ repository.
 Check, in this order:
 
 1. Scope and level: the diff touches no file outside the list the brief allows. Anything
-   else is a finding, even if it looks harmless. Also check the declared level against
-   "Change levels" in `.agents/roles/pf-orchestrator.md`: if the diff triggers a Level L item the brief
+   else is a finding, even if it looks harmless. A diff that edits or deletes an existing
+   contract or acceptance test (`tests/contract/`, `tests/acceptance/`) needs the owner's explicit approval
+   quoted in the brief; without it, that is a High finding. Also check the declared level against
+   `.agents/shared/change-levels.md`: if the diff triggers a Level L item the brief
    did not declare, say so. A claim that a change only fixes a defect must cite the
    documented behavior as `path:line`; without it, treat the change as a behavior change.
 2. Financial precision: Python money/rate values use `Decimal`; PostgreSQL columns use
