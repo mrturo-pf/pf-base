@@ -158,7 +158,9 @@ never replaces the full gates for Level M or L.
    depends on it (a prerequisite, a contract, or a condition); follow-up records need
    only their title and owner.
 2. Verify claims in the code and configuration with `path:line` references. Mark what you
-   verified versus what you inferred, and what you could not verify.
+   verified versus what you inferred, and what you could not verify. A dependency or
+   consumer counts as verified only when an import, call, route, or schema shows it; mark
+   the rest `unverified`.
 3. Run `docs/agents/verification-discipline.md` against the change, not as a ritual but by asking,
    for each item, whether this change could repeat it.
 4. Distinguish findings that block the gate from follow-ups that do not.
