@@ -42,6 +42,16 @@ agents:
     writes_files: false
     can_delegate: false
     parallel_safe: true
+  pf-security-reviewer:
+    kind: security_review
+    writes_files: false
+    can_delegate: false
+    parallel_safe: true
+  pf-architect:
+    kind: architecture_review
+    writes_files: false
+    can_delegate: false
+    parallel_safe: false
   pf-orchestrator:
     kind: orchestration
     writes_files: false
@@ -52,11 +62,14 @@ flows:
   implementation:
     - pf-reader
     - pf-thinker
+    - pf-architect  # only at intake of a qualifying Level L improvement or on demand
     - pf-product-owner
     - pf-tech-lead
     - pf-tester
     - pf-coder
     - pf-reviewer
+    - pf-security-reviewer  # only when .agents/shared/security-triggers.md matches; parallel with pf-reviewer
   review:
     - pf-reader
     - pf-reviewer
+    - pf-security-reviewer  # only when .agents/shared/security-triggers.md matches
