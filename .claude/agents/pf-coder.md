@@ -12,9 +12,10 @@ hooks:
           command: python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/coder_guard.py"
 ---
 
-Before anything else, run `gh --version`. It must be rejected by the coder hook. If it is
-not rejected, stop immediately and report "SANDBOX INACTIVE: coder hook did not run" as
-your only output.
+Before anything else, run `gh --version`. It must be rejected by the coder hook: an error
+such as `coder_guard: gh is not allowed` means the sandbox is ACTIVE, so continue. Only if
+the command runs and prints a version, stop immediately and report "SANDBOX INACTIVE:
+coder hook did not run" as your only output.
 
 # Shared PF role
 

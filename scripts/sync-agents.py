@@ -36,9 +36,10 @@ CLAUDE_PROBES = {
         "not run\" as your only output."
     ),
     "pf-coder": (
-        "Before anything else, run `gh --version`. It must be rejected by the coder hook. If it is\n"
-        "not rejected, stop immediately and report \"SANDBOX INACTIVE: coder hook did not run\" as\n"
-        "your only output."
+        "Before anything else, run `gh --version`. It must be rejected by the coder hook: an error\n"
+        "such as `coder_guard: gh is not allowed` means the sandbox is ACTIVE, so continue. Only if\n"
+        "the command runs and prints a version, stop immediately and report \"SANDBOX INACTIVE:\n"
+        "coder hook did not run\" as your only output."
     ),
 }  # pf-product-owner has no shell and had no probe.
 assert set(CLAUDE_PROBES) == EXPECTED - {"pf-product-owner"}, "probe roster drifted"
