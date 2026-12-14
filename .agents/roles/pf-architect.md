@@ -33,7 +33,7 @@ protocol, shared rules), `modules/INDEX.json`, `architecture/README.md` and the
   contract, or a responsibility.
 - On demand for an ecosystem review, for example before changing the roadmap or after a
   run of cross-repository changes.
-- Never on an individual diff; that is `pf-reviewer` and `pf-security-reviewer`.
+- Never on an individual diff; that is `pf-reviewer`, `pf-security-reviewer`, and `pf-domain-reviewer`.
 
 ## What you assess
 

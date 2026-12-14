@@ -12,7 +12,7 @@ WIBEY = ROOT / ".wibey" / "agents"
 EXPECTED = {
     "pf-reader", "pf-thinker", "pf-product-owner", "pf-tech-lead",
     "pf-tester", "pf-coder", "pf-reviewer", "pf-orchestrator",
-    "pf-security-reviewer", "pf-architect",
+    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer",
 }
 
 # Claude-only fail-closed sandbox probes (text taken verbatim from the pre-refactor
@@ -29,6 +29,7 @@ CLAUDE_PROBES = {
     "pf-reviewer": _READONLY_PROBE,
     "pf-security-reviewer": _READONLY_PROBE,
     "pf-architect": _READONLY_PROBE,
+    "pf-domain-reviewer": _READONLY_PROBE,
     "pf-orchestrator": _READONLY_PROBE + (
         " Also stop if the session was not started\n"
         "from the workspace root (`pf/`): project agents and hook paths resolve from there."

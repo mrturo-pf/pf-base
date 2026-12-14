@@ -29,7 +29,7 @@ def test_other_subagent_is_allowed(monkeypatch, agent):
 
 
 @pytest.mark.parametrize(
-    "agent", ["pf-reader", "pf-reviewer", "pf-security-reviewer", "pf-architect"]
+    "agent", ["pf-reader", "pf-reviewer", "pf-security-reviewer", "pf-architect", "pf-domain-reviewer"]
 )
 def test_read_only_agent_is_blocked(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 2

@@ -47,6 +47,11 @@ agents:
     writes_files: false
     can_delegate: false
     parallel_safe: true
+  pf-domain-reviewer:
+    kind: domain_review
+    writes_files: false
+    can_delegate: false
+    parallel_safe: true
   pf-architect:
     kind: architecture_review
     writes_files: false
@@ -69,6 +74,7 @@ flows:
     - pf-coder
     - pf-reviewer
     - pf-security-reviewer  # only when .agents/shared/security-triggers.md matches; parallel with pf-reviewer
+    - pf-domain-reviewer  # only when .agents/shared/domain-triggers.md matches; parallel with pf-reviewer
   review:
     - pf-reader
     - pf-reviewer
