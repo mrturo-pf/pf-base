@@ -74,7 +74,7 @@ UNIQ_ARG_OPTIONS = {"-f", "-s", "-w"}
 # Agents this hook guards. Any other named agent has its own hook (coder_guard, tester_bash).
 READ_ONLY_AGENTS = {
     "pf-orchestrator", "pf-reader", "pf-thinker", "pf-reviewer", "pf-tech-lead",
-    "pf-security-reviewer", "pf-architect",
+    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer",
 }
 
 SEPARATOR_TOKENS = {"|", "&&", "||", ";"}

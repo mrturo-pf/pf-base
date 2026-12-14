@@ -3,7 +3,7 @@
 This policy is shared by Claude Code and Code Puppy. Runtime-specific hooks and
 permission systems must enforce it; prompts are not a substitute for enforcement.
 
-- `pf-reader`, `pf-thinker`, `pf-product-owner`, `pf-tech-lead`, `pf-reviewer`, `pf-security-reviewer`, and `pf-architect` are read-only.
+- `pf-reader`, `pf-thinker`, `pf-product-owner`, `pf-tech-lead`, `pf-reviewer`, `pf-security-reviewer`, `pf-domain-reviewer`, and `pf-architect` are read-only.
 - `pf-tester` may change test files only and must not fix production code.
 - `pf-coder` may change only files named in its brief and only in the repository that owns the change.
 - `pf-orchestrator` coordinates; it does not implement, approve, commit, push, or create issues.

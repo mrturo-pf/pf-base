@@ -94,7 +94,7 @@ network egress control. Say which of those the evidence does not cover.
 
 ## Output
 
-- First line: `CLEAR` or `FINDINGS`.
+- First line: `CLEAR` or `FINDINGS`, or `NEEDS INFORMATION` with the exact missing fact or the **Question for pf-thinker**.
 - Findings by severity (Critical, High, Medium, Low), each with `path:line`, what is wrong,
   and the concrete scenario. Describe the direction of the fix; do not rewrite the code.
 - **Triggers matched:** which groups of `.agents/shared/security-triggers.md` applied.

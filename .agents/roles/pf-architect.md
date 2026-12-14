@@ -33,7 +33,7 @@ protocol, shared rules), `modules/INDEX.json`, `architecture/README.md` and the
   contract, or a responsibility.
 - On demand for an ecosystem review, for example before changing the roadmap or after a
   run of cross-repository changes.
-- Never on an individual diff; that is `pf-reviewer` and `pf-security-reviewer`.
+- Never on an individual diff; that is `pf-reviewer`, `pf-security-reviewer`, and `pf-domain-reviewer`.
 
 ## What you assess
 
@@ -81,7 +81,7 @@ security by default, reversibility, simplicity, cost, then performance.
 
 ## Output
 
-- First line: `COHERENT`, `COHERENT WITH CONCERNS`, or `DRIFT`.
+- First line: `COHERENT`, `COHERENT WITH CONCERNS`, or `DRIFT`, or `NEEDS INFORMATION` with the exact missing fact or the **Question for pf-thinker**.
 - Findings by impact (Structural, Significant, Minor), each with `path:line`, the principle
   it breaks, the consequence as the system grows, and the direction of the fix.
 - **Alignment:** how the change or the current state relates to the roadmap and the

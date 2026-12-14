@@ -41,7 +41,8 @@ Check, in this order:
 5. Safety: no secrets, tokens, request bodies, or sensitive data in code, logs, or
    fixtures; no silent fallbacks; `/user/internal/*` never exposed through the gateway.
    When the diff matches `.agents/shared/security-triggers.md`, `pf-security-reviewer` reviews
-   it in depth in parallel; keep this item as the broad check and do not duplicate it.
+   it in depth in parallel, and `pf-domain-reviewer` does the same for a financial rule
+   (`.agents/shared/domain-triggers.md`); keep this item as the broad check and do not duplicate it.
 6. Tests: they verify behavior, not implementation, and follow the repository's test
    policy. Flag tests that cannot fail.
 7. Rollout: migration before consumers, rollback path, scale-to-zero preserved.
