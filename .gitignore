@@ -15,6 +15,8 @@
 
 # Cloud Shell runtime scripts and archives are generated locally and never committed.
 /scripts/cloudshell/
+# Runtime Cloud Shell scripts named imp-*.sh directly under scripts/.
+/scripts/imp-*.sh
 
 # Local operational evidence is rollback material, not repository content.
 .local-evidence/
