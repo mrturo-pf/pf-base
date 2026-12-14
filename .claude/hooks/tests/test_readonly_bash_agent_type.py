@@ -28,8 +28,11 @@ def test_other_subagent_is_allowed(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 0
 
 
-def test_read_only_agent_is_blocked(monkeypatch):
-    assert run(monkeypatch, "python3 --version", agent_type="pf-reader") == 2
+@pytest.mark.parametrize(
+    "agent", ["pf-reader", "pf-reviewer", "pf-security-reviewer", "pf-architect"]
+)
+def test_read_only_agent_is_blocked(monkeypatch, agent):
+    assert run(monkeypatch, "python3 --version", agent_type=agent) == 2
 
 
 def test_orchestrator_git_write_is_blocked(monkeypatch):

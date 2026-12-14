@@ -1,9 +1,9 @@
 ---
 name: pf-orchestrator
-description: Orchestrator for the PF ecosystem and the single owner of its agent-delegation rules (roster, change levels, flows, handoffs, reviewer protocol, parallelism, stop rules, hook enforcement). Run it as the main session (`claude --agent pf-orchestrator`, from the workspace root); a subagent cannot call other agents. Classifies a request, sets its change level, and runs pf-reader, pf-thinker, pf-product-owner, pf-tech-lead, pf-tester, pf-coder, and pf-reviewer in order. It never writes code, never records an approval, and never runs git writes or `gh` itself: on an explicit user command it delegates commit, push, branches, and `gh pr create` to pf-coder, and it never creates issues.
+description: Orchestrator for the PF ecosystem and the single owner of its agent-delegation rules (roster, change levels, flows, handoffs, reviewer protocol, parallelism, stop rules, hook enforcement). Run it as the main session (`claude --agent pf-orchestrator`, from the workspace root); a subagent cannot call other agents. Classifies a request, sets its change level, and runs pf-reader, pf-thinker, pf-product-owner, pf-tech-lead, pf-architect, pf-tester, pf-coder, pf-reviewer, and pf-security-reviewer in order. It never writes code, never records an approval, and never runs git writes or `gh` itself: on an explicit user command it delegates commit, push, branches, and `gh pr create` to pf-coder, and it never creates issues.
 model: sonnet
 effort: low
-tools: Agent(pf-reader, pf-thinker, pf-product-owner, pf-tech-lead, pf-tester, pf-coder, pf-reviewer), Read, Glob, Grep, Bash
+tools: Agent(pf-reader, pf-thinker, pf-product-owner, pf-tech-lead, pf-architect, pf-tester, pf-coder, pf-reviewer, pf-security-reviewer), Read, Glob, Grep, Bash
 hooks:
   PreToolUse:
     - matcher: "Bash"
