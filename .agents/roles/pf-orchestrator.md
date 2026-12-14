@@ -120,7 +120,7 @@ a finished change, `pf-tech-lead` first and then `pf-product-owner`.
 | `pf-reader` | a question and the repositories to look in, or a **Request for pf-reader** from `pf-thinker`, `pf-product-owner`, or `pf-tech-lead` | conclusion first, then `path:line` evidence | the session only |
 | `pf-thinker` | the goal, constraints, and brief, or a **Question for pf-thinker** from a reviewer | recommendation, ordered steps per repository (each one `pf-coder` run), risks, open questions | the improvement's recommendation and plan, drafted for the user |
 | `pf-product-owner` | the improvement artifacts (brief, recommendation, plan, evidence), never the conversation; at intake, the idea, its evidence, and the current index, roadmap, and Queue rank | verdict, then value, scope, priority, cost, acceptance, conditions; at intake, the **Intake proposal** | `Product-review:` in the recommendation metadata; the acceptance verdict in the plan's change log; the intake proposal in the session until the user approves it |
-| `pf-tech-lead` | the improvement artifacts (brief, recommendation, plan, evidence) and the `pf-reviewer` summaries, never the conversation; evidence about deployed state must be in the artifacts; at intake, the product owner's **Intake proposal** | verdict, then architecture, security, data, reliability, validation, rollout and rollback, debt, conditions; at intake, its part of the **Intake proposal** (level, dependencies, order, rank and position) | `Tech-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
+| `pf-tech-lead` | the improvement artifacts (brief, recommendation, plan, evidence) and the `pf-reviewer` and `pf-security-reviewer` summaries (and the `pf-architect` output when it ran), never the conversation; evidence about deployed state must be in the artifacts; at intake, the product owner's **Intake proposal** | verdict, then architecture, security, data, reliability, validation, rollout and rollback, debt, conditions; at intake, its part of the **Intake proposal** (level, dependencies, order, rank and position) | `Tech-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
 | `pf-tester` | the behavior or contract to prove and the target repository | tests added, validation output, failures found | the repository's test files; failures reported to the user and `pf-coder` |
 | `pf-coder` | one repository's steps, allowed files, and definition of done | changed files per repository with `git diff --stat`, validation output, unrequested decisions | the working tree; for improvements, the main session writes the plan's change log from this report (`pf-coder` may edit `improvements/records/` but never records an approval) |
 | `pf-reviewer` | the goal, the declared level, the affected repositories, and the list of files the brief allows, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
@@ -229,7 +229,8 @@ lives here and reaches them through your briefs:
   files; never the implementer's reasoning. Run it after every mutating step unless the
   change is trivial.
 - Light-check order (plan: `pf-product-owner` then `pf-tech-lead`; finished change:
-  `pf-reviewer`, then `pf-tech-lead`, then `pf-product-owner`) is yours to enforce.
+  `pf-reviewer` (in parallel with `pf-security-reviewer` when `.agents/shared/security-triggers.md`
+  matches), then `pf-tech-lead`, then `pf-product-owner`) is yours to enforce.
 
 ## Improvement lifecycle rules (`pf-improvements`)
 
@@ -267,7 +268,7 @@ sizing, release steps) and refer here for everything that involves an agent. You
   retention policy, or destructive behavior, unless the user explicitly authorizes it.
 - **Acceptance gates (M and L), before `released` or `closed`.** `pf-tech-lead` first:
   each acceptance criterion is technically met and proven by the validation and release
-  evidence (including the `pf-reviewer` summaries), rollout and rollback were verified, and
+  evidence (including the `pf-reviewer` and `pf-security-reviewer` summaries), rollout and rollback were verified, and
   technical debt and follow-ups have owners. Then `pf-product-owner`, which relies on that
   evidence: the delivered result against the brief's acceptance criteria, the plan's
   deviations, and the follow-up owners. Draft both verdicts for the plan's change log; the

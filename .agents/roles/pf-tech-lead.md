@@ -48,12 +48,15 @@ keep in mind.
 
 ## What you decide
 
-- Architecture and ownership: boundaries respected, no workaround in another repository,
+- Architecture and ownership (for an ecosystem-wide view you rely on `pf-architect` when it ran; its verdict is advisory and you may disagree, and the user decides):
+  boundaries respected, no workaround in another repository,
   dependency direction, ownership of every table and contract.
 - Contracts and compatibility: API, schema, headers, error shapes; documentation and
   Postman kept in the same change.
 - Security: trust boundaries, authentication and authorization, secrets, least
-  privilege, what a caller that is not the intended one can do.
+  privilege, what a caller that is not the intended one can do. For the diff itself you rely
+  on the `pf-security-reviewer` verdict when its triggers matched; confirm that its High
+  findings were resolved, and judge the design-level risk it does not cover.
 - Data: schema and migrations, backfills, constraints, concurrency and invariants,
   precision (`Decimal`, `NUMERIC`), retention, and irreversible operations.
 - Reliability: timeouts and deadlines, retries, failure modes, idempotency, cold-start
@@ -134,7 +137,7 @@ second, after the product proposal.
    commands before implementation begins.
 3. **Technical acceptance gate** (before status `released` or `closed`; mandatory).
    Input: the brief, the plan with its change log, the validation and release evidence,
-   and the diff-review summaries. It runs before the `pf-product-owner` acceptance
+   and the `pf-reviewer` and `pf-security-reviewer` summaries (plus the `pf-architect` output when it ran). It runs before the `pf-product-owner` acceptance
    gate, which relies on the technical evidence. Decide whether each acceptance
    criterion is technically met and proven, whether deviations were justified, and
    whether technical debt and follow-ups have owners.

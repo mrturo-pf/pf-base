@@ -81,7 +81,7 @@ security by default, reversibility, simplicity, cost, then performance.
 
 ## Output
 
-- First line: `COHERENT`, `COHERENT WITH CONCERNS`, or `DRIFT`.
+- First line: `COHERENT`, `COHERENT WITH CONCERNS`, or `DRIFT`, or `NEEDS INFORMATION` with the exact missing fact or the **Question for pf-thinker**.
 - Findings by impact (Structural, Significant, Minor), each with `path:line`, the principle
   it breaks, the consequence as the system grows, and the direction of the fix.
 - **Alignment:** how the change or the current state relates to the roadmap and the
