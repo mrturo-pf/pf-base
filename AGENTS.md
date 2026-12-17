@@ -48,7 +48,7 @@ change and prevents the root from becoming a duplicate implementation manual.
 | [`pf-svc-user`](https://github.com/mrturo-pf/pf-svc-user) | PF-local user, workspace, membership, invitation, and identity-action service | [`modules/pf-svc-user/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-user/blob/main/AGENTS.md) |
 | [`pf-sheets`](https://github.com/mrturo-pf/pf-sheets) | Google Apps Script, Sheets integration, and Web App | [`modules/pf-sheets/AGENTS.md`](https://github.com/mrturo-pf/pf-sheets/blob/main/AGENTS.md) |
 | `pf-svc-common` | Shared infrastructure and Make targets | [`modules/pf-svc-common/README.md`](https://github.com/mrturo-pf/pf-svc-common/blob/main/README.md) · [`modules/pf-svc-common/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-common/blob/main/AGENTS.md) |
-| `pf-ops-billing` | Platform operations: daily cloud-cost report from the Cloud Billing export | `modules/pf-ops-billing/AGENTS.md` (created with the repository) |
+| [`pf-ops-billing`](https://github.com/mrturo-pf/pf-ops-billing) | Platform operations: daily cloud-cost report from the Cloud Billing export | [`modules/pf-ops-billing/AGENTS.md`](https://github.com/mrturo-pf/pf-ops-billing/blob/main/AGENTS.md) |
 
 **Platform-operations services (`pf-ops-*`).** A `pf-ops-*` repository runs an operation on the platform that hosts PF, not a PF product domain. It has no database, never reads or writes PF domain data or tables, is reached only through the API Gateway and `pf-svc-gateway-proxy` as a workload-only service (business routes are reached only through the API Gateway and pf-svc-gateway-proxy), owns its `docs/api.md`, and follows every rule this file states for `pf-svc-*` backends. Adding one requires an amendment of the IMP-029 contract.
 

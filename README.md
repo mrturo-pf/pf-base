@@ -23,6 +23,7 @@ full rule and each repository's `AGENTS.md` for its required checks.
 | [`pf-svc-income`](https://github.com/mrturo-pf/pf-svc-income/blob/main/README.md) | FastAPI microservice for Chilean payroll: payslip import, AFP/health/unemployment insurance/tax computation, PDF reports, and dashboard. | [README](https://github.com/mrturo-pf/pf-svc-income/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-svc-income/blob/main/AGENTS.md) |
 | [`pf-svc-gateway-proxy`](https://github.com/mrturo-pf/pf-svc-gateway-proxy/blob/main/README.md) | Scale-to-zero FastAPI routing facade behind the GCP API Gateway for PF backends, including user-context propagation. | [README](https://github.com/mrturo-pf/pf-svc-gateway-proxy/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-svc-gateway-proxy/blob/main/AGENTS.md) |
 | [`pf-svc-user`](https://github.com/mrturo-pf/pf-svc-user/blob/main/README.md) | FastAPI service for PF-local users, workspaces, memberships, invitations, and identity-action orchestration. | [README](https://github.com/mrturo-pf/pf-svc-user/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-svc-user/blob/main/AGENTS.md) |
+| [`pf-ops-billing`](https://github.com/mrturo-pf/pf-ops-billing/blob/main/README.md) | Platform-operations FastAPI service (no database): emails a daily GCP cost report with CLP threshold alerts from the Cloud Billing export. Called daily by `gcp-scheduler-runner` through the gateway. | [README](https://github.com/mrturo-pf/pf-ops-billing/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-ops-billing/blob/main/AGENTS.md) |
 | [`pf-svc-common`](https://github.com/mrturo-pf/pf-svc-common/blob/main/README.md) | Shared infrastructure (Make targets, scripts) consumed by `pf-svc-reference` and `pf-svc-income`. **Not** used by `pf-db`. | [README](https://github.com/mrturo-pf/pf-svc-common/blob/main/README.md) |
 | [`pf-sheets`](https://github.com/mrturo-pf/pf-sheets/blob/main/README.md) | Google Apps Script (bound to a Sheet) that syncs `pf-svc-reference` exchange rates into a spreadsheet. Versioned in Git, deployed via `clasp`. | [README](https://github.com/mrturo-pf/pf-sheets/blob/main/README.md) · [AGENTS](https://github.com/mrturo-pf/pf-sheets/blob/main/AGENTS.md) |
 
@@ -31,7 +32,7 @@ full rule and each repository's `AGENTS.md` for its required checks.
 This root directory is itself a git repo (`pf-base`) that tracks only ecosystem-level
 files — this `README.md`, `AGENTS.md`, `docs/`, and `architecture/`. Each subproject folder
 (`pf-db`, `pf-svc-reference`, `pf-svc-income`, `pf-svc-gateway-proxy`, `pf-svc-user`,
-`pf-svc-common`, `pf-sheets`) lives under `modules/` and
+`pf-ops-billing`, `pf-svc-common`, `pf-sheets`) lives under `modules/` and
 is a **separate, independent git repo**
 with its own remote and commit history; root's `.gitignore` excludes the module
 checkouts and the generated local `modules/INDEX.json`.
@@ -65,9 +66,9 @@ python3 scripts/update-workspace.py
     pf-svc-user ──────┘
 
 GCP API Gateway (`pf-svc-88uq0qjn.uc.gateway.dev`)
-  └─> pf-svc-gateway-proxy ──> pf-svc-reference / pf-svc-income / pf-svc-user
+  └─> pf-svc-gateway-proxy ──> pf-svc-reference / pf-svc-income / pf-svc-user / pf-ops-billing
 
-All external requests to `pf-svc-*` pass through the API Gateway and
+All external requests to `pf-svc-*` and `pf-ops-*` pass through the API Gateway and
 `pf-svc-gateway-proxy`. One backend-to-backend call is still direct and transitional:
 `pf-svc-income` calls `pf-svc-reference` through its Cloud Run URL with a Google identity
 token (`PF_SVC_REFERENCE_URL`, injected by the income deploy workflow). It is not the
@@ -82,6 +83,7 @@ pf-sheets ──> HTTP: triggers pf-svc-reference export ──> Google Sheets/D
   their own persistence adapters but connect to the same Postgres instance. `pf-svc-user` owns
   behavior over the `USR_` tables.
 - `pf-svc-income` consumes `pf-svc-reference` over HTTP for exchange rates and tax brackets, currently through the direct Cloud Run URL (transitional, see above).
+- `pf-ops-billing` has no database and no PF domain data: it reads the Cloud Billing export in BigQuery and sends the report email. It is workload-only (scope `billing.report`).
 - `pf-svc-common` provides reusable `make install/test/lint/check/...` targets for FastAPI services.
 - `pf-sheets` is a Google Apps Script macro: it triggers a `pf-svc-reference` export over HTTP,
   then reads the resulting CSV from Google Drive and upserts it into a Sheet.
