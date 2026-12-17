@@ -11,6 +11,9 @@
     "pf-svc-income": {
       "validation_endpoint_url": "https://REPLACE_WITH_PF_SVC_INCOME_URL/reference-data/health-institutions",
       "validation_api_key": "REPLACE_WITH_PF_SVC_API_KEY"
+    },
+    "pf-svc-user": {
+      "validation_endpoint_url": "https://REPLACE_WITH_PF_SVC_USER_URL/health"
     }
   },
   "validation_duration_seconds": 30,
