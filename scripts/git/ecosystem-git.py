@@ -20,9 +20,10 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORIES = {
     "pf-base": ".", "pf-postman": "postman", "pf-improvements": "improvements",
-    "pf-db": "modules/pf-db", "pf-svc-reference": "modules/pf-svc-reference",
-    "pf-svc-income": "modules/pf-svc-income", "pf-svc-common": "modules/pf-svc-common",
-    "pf-sheets": "modules/pf-sheets",
+    "pf-db": "modules/pf-db", "pf-ops-billing": "modules/pf-ops-billing",
+    "pf-svc-reference": "modules/pf-svc-reference", "pf-svc-income": "modules/pf-svc-income",
+    "pf-svc-common": "modules/pf-svc-common", "pf-sheets": "modules/pf-sheets",
+    "pf-svc-user": "modules/pf-svc-user"
 }
 PROTECTED = {"main", "master", "develop"}
 PR_FIELDS = "number,state,mergedAt,headRefName,headRefOid,baseRefName,isCrossRepository,url"

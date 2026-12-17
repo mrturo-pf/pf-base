@@ -8,10 +8,15 @@
   // own provider in the Source Control panel with its own pending
   // changes/branch/history.
   "git.scanRepositories": [
-    "modules/pf-sheets",
-    "modules/pf-svc-reference",
-    "modules/pf-svc-income",
-    "modules/pf-db",
-    "modules/pf-svc-common"
+      "improvements",
+      "modules/pf-db",
+      "modules/pf-ops-billing",
+      "modules/pf-sheets",
+      "modules/pf-svc-common",
+      "modules/pf-svc-gateway-proxy",
+      "modules/pf-svc-income",
+      "modules/pf-svc-reference",
+      "modules/pf-svc-user",
+      "postman"
   ]
 }
