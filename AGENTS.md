@@ -48,6 +48,9 @@ change and prevents the root from becoming a duplicate implementation manual.
 | [`pf-svc-user`](https://github.com/mrturo-pf/pf-svc-user) | PF-local user, workspace, membership, invitation, and identity-action service | [`modules/pf-svc-user/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-user/blob/main/AGENTS.md) |
 | [`pf-sheets`](https://github.com/mrturo-pf/pf-sheets) | Google Apps Script, Sheets integration, and Web App | [`modules/pf-sheets/AGENTS.md`](https://github.com/mrturo-pf/pf-sheets/blob/main/AGENTS.md) |
 | `pf-svc-common` | Shared infrastructure and Make targets | [`modules/pf-svc-common/README.md`](https://github.com/mrturo-pf/pf-svc-common/blob/main/README.md) · [`modules/pf-svc-common/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-common/blob/main/AGENTS.md) |
+| `pf-ops-billing` | Platform operations: daily cloud-cost report from the Cloud Billing export | `modules/pf-ops-billing/AGENTS.md` (created with the repository) |
+
+**Platform-operations services (`pf-ops-*`).** A `pf-ops-*` repository runs an operation on the platform that hosts PF, not a PF product domain. It has no database, never reads or writes PF domain data or tables, is reached only through the API Gateway and `pf-svc-gateway-proxy` as a workload-only service (business routes are reached only through the API Gateway and pf-svc-gateway-proxy), owns its `docs/api.md`, and follows every rule this file states for `pf-svc-*` backends. Adding one requires an amendment of the IMP-029 contract.
 
 `gcp-scheduler-runner` (checked out at `../gcp-scheduler-runner`, outside this workspace) is
 an **external dependency**, not a PF repository: it is shared with jobs outside PF and has no
@@ -109,6 +112,7 @@ python3 scripts/update-workspace.py
 | User identity, workspace, membership, invitation, and identity-action behavior | `pf-svc-user` | `pf-svc-gateway-proxy`, ecosystem clients |
 | Spreadsheet synchronization and Apps Script Web App | `pf-sheets` | Google Sheets and service clients |
 | Shared development/build infrastructure | `pf-svc-common` | ecosystem repositories |
+| Platform cloud-cost reporting | `pf-ops-billing` | the owner (email); `gcp-scheduler-runner` (trigger) |
 
 Schema ownership and domain ownership are different responsibilities. `pf-db` owns
 how shared database objects are defined and migrated. A service owns the business
@@ -152,7 +156,7 @@ reviewed migration in `pf-db`.
 4. Update all known consumers and validate the complete workflow.
 
 The ecosystem's HTTP surface includes FastAPI endpoints from `pf-svc-reference`,
-`pf-svc-income`, and `pf-svc-user`, and Google Apps Script Web App endpoints from `pf-sheets`.
+`pf-svc-income`, `pf-svc-user`, and `pf-ops-billing`, and Google Apps Script Web App endpoints from `pf-sheets`.
 These are
 HTTP contracts, but they do not share the same runtime, framework, or deployment
 model.
@@ -233,19 +237,25 @@ repository's settings.
 - Behavioral changes must follow the applicable test policy in the local repository.
   Cross-repository changes should begin with an observable contract or acceptance test
   and must validate compatibility at the integration boundary.
-- Every HTTP request handled by a `pf-svc-*` backend must have an effective
+- Every HTTP request handled by a `pf-svc-*` or `pf-ops-*` backend must have an effective
   `X-Request-ID`: preserve a valid canonical UUIDv4 supplied by the caller, generate
   one when absent, normalize valid uppercase input, reject malformed/oversized/duplicate
   values with `400`, echo the effective ID in the response, bind it as `request_id` in
   structured logs, and propagate it unchanged across backend calls and retries. Do not
   create a parallel correlation header. New backend services and clients must adopt
   this contract before release.
-- Trusted caller context: `X-PF-User-*` and `X-PF-Principal-*` headers are set only by
+- Trusted caller context: the `X-PF-*` context headers (`X-PF-User-*`,
+  `X-PF-Principal-Type`, `X-PF-Principal`, `X-PF-Scope`) are set only by
   `pf-svc-gateway-proxy`, which never forwards caller-supplied `X-PF-*` headers. A backend
   may make an authorization decision on them only after verifying that the caller is the
-  proxy runtime identity; principals and scopes are defined only in the IMP-029 contract.
-- The GCP API Gateway is the only approved production entry point for `pf-svc-*`
-  traffic. External callers and backend-to-backend calls must use the gateway facade;
+  proxy runtime identity. Only a `pf-ops-*` service whose caller-verification waiver the
+  owner recorded in the IMP-029 contract may skip that verification: it relies on Cloud Run
+  IAM alone, makes no authorization decision on these headers, and records that residual
+  risk. A `pf-svc-*` backend still must verify the proxy runtime identity.
+  Principals, scopes, workload-routable services and workload-only services are defined
+  only in the IMP-029 contract.
+- The GCP API Gateway is the only approved production entry point for `pf-svc-*` and
+  `pf-ops-*` traffic. External callers and backend-to-backend calls must use the gateway facade;
   direct Cloud Run URLs are restricted to the gateway/proxy path, controlled rollback,
   and explicitly authorized operator diagnostics. Do not publish direct Cloud Run URLs
   as consumer endpoints in documentation, configuration, or integration code. The
@@ -263,11 +273,12 @@ with implementation:
 - `modules/pf-svc-income/docs/api.md`
 - `modules/pf-sheets/docs/api.md`
 - `modules/pf-svc-user/docs/api.md`
+- `modules/pf-ops-billing/docs/api.md`
 
 The backend request correlation contract is a cross-repository behavior rather than a
 file: `X-Request-ID`, canonical UUIDv4 validation, `request_id` structured logging,
 response echoing, and downstream propagation must stay consistent across every
-`pf-svc-*` backend and the gateway proxy.
+`pf-svc-*` and `pf-ops-*` backend and the gateway proxy.
 
 The canonical Postman collection and environments live in the independent
 [`pf-postman`](https://github.com/mrturo-pf/pf-postman) repository. Update that
