@@ -153,3 +153,10 @@ def test_neon_connector_is_denied():
 )
 def test_matcher_semantics(rules, path, expected):
     assert read_denied(path, rules) is expected
+
+
+def test_bash_hook_is_registered_session_wide():
+    hooks = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
+    assert any(
+        h["matcher"] == "Bash" and "readonly_bash.py" in x["command"] for h in hooks for x in h["hooks"]
+    )
