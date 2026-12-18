@@ -18,11 +18,16 @@ sys.path.insert(0, str(HOOKS))
 from readonly_bash import SECRET_DIRS, secret_argument  # noqa: E402
 
 
-def load_rules() -> list[str]:
+def load_all_rules() -> list[str]:
     # Fails (never skips) when the file is missing or invalid.
     deny = json.loads(SETTINGS.read_text())["permissions"]["deny"]
     assert deny and all(isinstance(r, str) for r in deny)
     return deny
+
+
+def load_rules() -> list[str]:
+    """The Read deny rules (the table below compares only these)."""
+    return [r for r in load_all_rules() if r.startswith("Read(")]
 
 
 def to_regex(pattern: str) -> re.Pattern:
@@ -119,8 +124,15 @@ def test_home_rules_exist():
 
 
 def test_each_rule_is_one_plain_entry():
-    for rule in load_rules():
-        assert re.fullmatch(r"Read\(!?[^|()]+\)", rule), rule
+    for rule in load_all_rules():
+        assert re.fullmatch(r"Read\(!?[^|()]+\)|mcp__[A-Za-z0-9_]+", rule), rule
+
+
+def test_neon_connector_is_denied():
+    """IMP-053: the write-mode Neon MCP connectors (it connects as the database owner) stay denied."""
+    rules = load_all_rules()
+    for rule in ("mcp__claude_ai_Neon", "mcp__plugin_neon_neon"):
+        assert rule in rules
 
 
 # The matcher is itself checked on `*` versus `**` and on `!`, so a wrong translation

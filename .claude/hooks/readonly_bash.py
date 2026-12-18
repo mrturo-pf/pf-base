@@ -71,11 +71,14 @@ RG_OPEN_PREFIXES = ("--hidden", "--no-ignore", "--unrestricted", "--glob", "--ig
 # uniq options that take a separate numeric argument.
 UNIQ_ARG_OPTIONS = {"-f", "-s", "-w"}
 
-# Agents this hook guards. Any other named agent has its own hook (coder_guard, tester_bash).
+# Agents this hook guards.
 READ_ONLY_AGENTS = {
     "pf-orchestrator", "pf-reader", "pf-thinker", "pf-reviewer", "pf-tech-lead",
     "pf-security-reviewer", "pf-architect", "pf-domain-reviewer",
 }
+# Agents that carry their own Bash hook (coder_guard, tester_bash). Only these pass here:
+# every other agent type, built-in or unknown, gets the full check (fail closed).
+OWN_HOOK_AGENTS = {"pf-coder", "pf-tester"}
 
 SEPARATOR_TOKENS = {"|", "&&", "||", ";"}
 # Harmless stderr redirections, removed before tokenizing.
@@ -328,9 +331,10 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except json.JSONDecodeError:
         return block("unreadable hook input; blocking")
-    # Session-wide frontmatter hooks also fire inside other subagents; those have their own hook.
+    # Session-wide frontmatter hooks also fire inside other subagents; only the agents listed in
+    # OWN_HOOK_AGENTS have their own hook, so any other agent type is checked here.
     agent_type = payload.get("agent_type") if isinstance(payload, dict) else None
-    if isinstance(agent_type, str) and agent_type and agent_type not in READ_ONLY_AGENTS:
+    if isinstance(agent_type, str) and agent_type in OWN_HOOK_AGENTS:
         return 0
     command = (payload.get("tool_input") or {}).get("command", "")
     if not isinstance(command, str):

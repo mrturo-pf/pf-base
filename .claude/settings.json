@@ -35,7 +35,9 @@
       "Read(**/.docker/**)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
-      "Read(~/.config/gcloud/**)"
+      "Read(~/.config/gcloud/**)",
+      "mcp__claude_ai_Neon",
+      "mcp__plugin_neon_neon"
     ],
     "ask": [
       "Bash(git commit:*)",
