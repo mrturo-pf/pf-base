@@ -1,4 +1,4 @@
-"""readonly_bash.main lets other subagents through (they have their own hook) and fails closed."""
+"""readonly_bash.main lets only the agents with their own hook through and fails closed for any other type."""
 import io
 import json
 import sys
@@ -26,6 +26,12 @@ def run(monkeypatch, command, **extra):
 @pytest.mark.parametrize("agent", ["pf-coder", "pf-tester"])
 def test_other_subagent_is_allowed(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 0
+
+
+@pytest.mark.parametrize("agent", ["general-purpose", "Explore", "pf-unknown", "pf-coder-2", "PF-CODER"])
+def test_built_in_and_unknown_agent_is_checked(monkeypatch, agent):
+    assert run(monkeypatch, "python3 --version", agent_type=agent) == 2
+    assert run(monkeypatch, "git status", agent_type=agent) == 0
 
 
 @pytest.mark.parametrize(
