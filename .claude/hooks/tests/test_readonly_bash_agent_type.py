@@ -45,8 +45,12 @@ def test_orchestrator_git_write_is_blocked(monkeypatch):
     assert run(monkeypatch, "git -C . commit -m x", agent_type="pf-orchestrator") == 2
 
 
-def test_missing_agent_type_is_blocked(monkeypatch):
-    assert run(monkeypatch, "python3 --version") == 2
+def test_plain_main_thread_is_not_guarded(monkeypatch):
+    assert run(monkeypatch, "python3 --version") == 0
+
+
+def test_subagent_without_type_is_blocked(monkeypatch):
+    assert run(monkeypatch, "python3 --version", agent_id="a1") == 2
 
 
 @pytest.mark.parametrize("agent", [5, None, "", ["pf-coder"]])

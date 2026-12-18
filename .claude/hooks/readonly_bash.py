@@ -331,9 +331,15 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except json.JSONDecodeError:
         return block("unreadable hook input; blocking")
-    # Session-wide frontmatter hooks also fire inside other subagents; only the agents listed in
-    # OWN_HOOK_AGENTS have their own hook, so any other agent type is checked here.
-    agent_type = payload.get("agent_type") if isinstance(payload, dict) else None
+    # Registered session-wide in settings.json, because the frontmatter hooks of the pf-* agents
+    # never fire inside built-in subagents (general-purpose, Explore). The main thread of a plain
+    # session carries neither agent_id nor agent_type: the owner's own session, not guarded here.
+    # Any subagent or --agent session is checked, except those with their own hook (OWN_HOOK_AGENTS).
+    if not isinstance(payload, dict):
+        return block("unexpected hook input; blocking")
+    if "agent_id" not in payload and "agent_type" not in payload:
+        return 0
+    agent_type = payload.get("agent_type")
     if isinstance(agent_type, str) and agent_type in OWN_HOOK_AGENTS:
         return 0
     command = (payload.get("tool_input") or {}).get("command", "")
