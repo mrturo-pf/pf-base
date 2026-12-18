@@ -204,6 +204,10 @@ the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-pro
   other `gh` command stays with the user, including checking workflow runs and merging.
   The hook restricts the form but the user confirmation prompt is not verified as reliable,
   so the quoted user command in the brief is the control.
+- Reminders: create one only when the user asks for it or approves a proposal, and save it
+  only in Google Tasks, never in Todoist or another tool. If the runtime has no Google Tasks
+  tool, do not use another service: give the user the exact task text and due date to add
+  themselves, and say that the tool is missing.
 - When changing an agent definition, keep its `description` aligned with this table.
 
 Repository-specific delegation rules, if any, belong in that repository's local
