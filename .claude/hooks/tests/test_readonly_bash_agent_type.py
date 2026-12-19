@@ -56,3 +56,37 @@ def test_subagent_without_type_is_blocked(monkeypatch):
 @pytest.mark.parametrize("agent", [5, None, "", ["pf-coder"]])
 def test_invalid_agent_type_is_blocked(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 2
+
+
+def wrapper_line(*words):
+    root = str(HOOKS.parent.parent.resolve())
+    return "python3 -I " + root + "/.claude/hooks/pf_cloud_read.py " + " ".join(words)
+
+
+def test_cloud_reader_may_run_only_the_wrapper_line(monkeypatch):
+    assert run(monkeypatch, wrapper_line("run-services-list", "--region=us-central1"), agent_type="pf-cloud-reader") == 0
+    assert run(monkeypatch, "git status", agent_type="pf-cloud-reader") == 0
+
+
+@pytest.mark.parametrize("line", [
+    "python3 -I /elsewhere/pf_cloud_read.py run-services-list",
+    "python3 /x/.claude/hooks/pf_cloud_read.py run-services-list",
+    "python3 --version",
+    "gcloud run services list",
+])
+def test_cloud_reader_cannot_run_anything_else(monkeypatch, line):
+    assert run(monkeypatch, line, agent_type="pf-cloud-reader") == 2
+
+
+@pytest.mark.parametrize("suffix", ["; ls", " && id", " | cat", " > /tmp/x", " $(id)", " `id`", " \"a b\"", " *", " ~"])
+def test_cloud_reader_wrapper_line_rejects_shell_tricks(monkeypatch, suffix):
+    assert run(monkeypatch, wrapper_line("run-services-list") + suffix, agent_type="pf-cloud-reader") == 2
+
+
+@pytest.mark.parametrize("agent", ["pf-reader", "pf-orchestrator", "general-purpose", "Explore", "pf-unknown"])
+def test_other_agents_cannot_run_the_wrapper(monkeypatch, agent):
+    assert run(monkeypatch, wrapper_line("run-services-list"), agent_type=agent) == 2
+
+
+def test_cloud_reader_cannot_read_the_token_directory(monkeypatch):
+    assert run(monkeypatch, "cat ~/.config/pf-agent-gcloud/token", agent_type="pf-cloud-reader") == 2

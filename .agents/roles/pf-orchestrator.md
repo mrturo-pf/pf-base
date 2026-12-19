@@ -65,6 +65,7 @@ inline when the request matches:
 | `pf-reviewer` | independently review a change against ecosystem rules before it is considered done, given the goal, the affected repositories, and the files the brief allows | read-only |
 | `pf-security-reviewer` | independently review a finished change for vulnerabilities, unsafe configuration, and risky dependencies, with evidence, whenever its files match `.agents/shared/security-triggers.md` (any level); never writes code or records an approval | read-only |
 | `pf-domain-reviewer` | independently check a finished change that touches a financial rule (calculation, rates, caps, rounding, rule data, reference data, importers, reports) against the financial rules registry, whenever its files match `.agents/shared/domain-triggers.md` (any level); no network, so it never certifies a rule against the regulation; advisory, never writes code or records an approval | read-only |
+| `pf-cloud-reader` | answer a GCP evidence question (Cloud Run, Cloud Scheduler, IAM policies, PF service logs) with sanitized metadata while the owner holds a valid token; reads only through its wrapper; never mutates, never reads secrets; Claude only | read-only (wrapper only, runtime-enforced) |
 | `pf-architect` | assess the coherence, ownership, scalability, cost, and roadmap alignment of the ecosystem at the intake of a qualifying Level L improvement or on demand; drafts ADRs; advisory, never approves, writes code, or decides value | read-only |
 
 Enforcement and setup:
@@ -296,7 +297,9 @@ sizing, release steps) and refer here for everything that involves an agent. You
   access via Cloud Shell scripts", "Neon access via local execution scripts") defines,
   and you tell the user. Agents use the generated context
   (`improvements/generated/agent-context.md`) and read-only GitHub or repository access
-  to answer tracking questions; they get no implicit mutation authority. Generated files
+  to answer tracking questions; they get no implicit mutation authority. Reads covered by
+  the `pf-cloud-reader` verbs go to that agent while the owner holds a valid token; Cloud
+  Shell scripts stay the route otherwise. Generated files
   are not edited by hand.
 - **Public repository.** Briefs for agents, and anything they write in `improvements/`,
   are sanitized (no credentials, account identifiers, personal data, raw payloads); see

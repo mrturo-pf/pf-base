@@ -12,8 +12,10 @@ WIBEY = ROOT / ".wibey" / "agents"
 EXPECTED = {
     "pf-reader", "pf-thinker", "pf-product-owner", "pf-tech-lead",
     "pf-tester", "pf-coder", "pf-reviewer", "pf-orchestrator",
-    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer",
+    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer", "pf-cloud-reader",
 }
+# No Code Puppy adapter: its runtime has no hook to enforce the wrapper-only rule (IMP-053).
+CLAUDE_ONLY = {"pf-cloud-reader"}
 
 # Claude-only fail-closed sandbox probes (text taken verbatim from the pre-refactor
 # adapters at HEAD). Never added to canonical roles or to the Code Puppy adapters.
@@ -30,6 +32,7 @@ CLAUDE_PROBES = {
     "pf-security-reviewer": _READONLY_PROBE,
     "pf-architect": _READONLY_PROBE,
     "pf-domain-reviewer": _READONLY_PROBE,
+    "pf-cloud-reader": _READONLY_PROBE,
     "pf-orchestrator": _READONLY_PROBE + (
         " Also stop if the session was not started\n"
         "from the workspace root (`pf/`): project agents and hook paths resolve from there."
@@ -90,6 +93,9 @@ def main() -> None:
         raise SystemExit("canonical role directory does not match the roster")
 
     WIBEY.mkdir(parents=True, exist_ok=True)
+    for name in sorted(CLAUDE_ONLY):
+        if (WIBEY / f"{name}.md").exists():
+            raise SystemExit(f"stale Code Puppy adapter for a Claude-only agent: {name}")
     for name in sorted(EXPECTED):
         header = frontmatter(source_files[name])
         description = f"PF {name} agent for the PF ecosystem."
@@ -105,6 +111,8 @@ def main() -> None:
             f"---\n{header}\n---\n\n{probe}{claude_body}"
         )
 
+        if name in CLAUDE_ONLY:
+            continue
         puppy_header = "\n".join([
             "---", f"name: {name}", "description: |",
             f"  {description} Invoke when the PF task matches this role.",
@@ -116,7 +124,7 @@ def main() -> None:
         )
         (WIBEY / f"{name}.md").write_text(puppy_header + "\n\n" + puppy_body)
 
-    print(f"Generated {len(EXPECTED)} thin Claude and Code Puppy adapters.")
+    print(f"Generated {len(EXPECTED)} Claude adapters and {len(EXPECTED - CLAUDE_ONLY)} Code Puppy adapters.")
 
 
 if __name__ == "__main__":

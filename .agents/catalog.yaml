@@ -57,6 +57,12 @@ agents:
     writes_files: false
     can_delegate: false
     parallel_safe: false
+  pf-cloud-reader:
+    kind: cloud_read
+    writes_files: false
+    can_delegate: false
+    parallel_safe: true
+    claude_only: true  # no Code Puppy adapter: no enforcement exists there yet
   pf-orchestrator:
     kind: orchestration
     writes_files: false
