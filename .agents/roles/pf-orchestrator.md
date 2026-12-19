@@ -204,8 +204,12 @@ the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-pro
   against the brief's files, and for a pull request the repository, head, base and draft
   state, before telling the user it is done; do not rely on the report alone. Every other
   `gh` command, the pre-push workflow-run check, and merging stay with the user. The
-  confirmation prompt for `push` and `gh pr create` is not verified as reliable, so the
-  quoted user command in the brief is the control.
+  owner reported a prompt for each of commit, push and `gh pr create` on 2026-12-19, outside
+  auto mode only; the source (hook or `settings.json` `ask`) was not distinguished. In auto
+  mode the classifier may answer the `ask` (likely, not proven), so delegate publishing to
+  `pf-git` only when the user is outside auto mode: state that, quoted from the owner, in the
+  `pf-git` brief, and if you cannot establish it, ask the user to leave auto mode first. The
+  quoted user command in the brief stays the control.
 - Reminders: create one only when the user asks for it or approves a proposal, and save it
   only in Google Tasks, never in Todoist or another tool. If the runtime has no Google Tasks
   tool, do not use another service: give the user the exact task text and due date to add

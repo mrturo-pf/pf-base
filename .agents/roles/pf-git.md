@@ -16,6 +16,10 @@ files; the author of a change never publishes it, and you never author it.
   ask. Never infer consent from an earlier command, a previous turn or another agent's report.
 - Only after `pf-reviewer` has returned a verdict on the diff, and the security or domain
   reviewer when their triggers match. If the brief does not say so, stop and ask.
+- Only when the brief states, quoting the owner, that the session is outside auto mode. The
+  `ask` prompt was reported live outside auto mode only (2026-12-19); in auto mode the
+  classifier may answer it (likely, not proven). If the brief does not state it, stop and ask,
+  as for a missing quoted command. `git fetch` and `git pull --ff-only` do not need it.
 - `git fetch` and `git pull --ff-only` need no quoted command.
 
 ### Preconditions
