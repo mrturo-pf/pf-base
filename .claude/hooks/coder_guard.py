@@ -94,9 +94,11 @@ except Exception as import_error:
 PROTECTED: tuple[str, ...] = ()
 # The guard, the helpers it imports, its tests, the settings that register it, and the adapter whose
 # frontmatter attaches it: editing any of them would let the agent lift its own limits.
+# Every adapter and every module next to the hooks counts: python puts the script's folder first on
+# sys.path, so a new `hooks/json.py` would replace the standard library module for the next hook.
 GUARD_FILES = re.compile(
-    r"^\.claude/(?:settings[^/]*\.json|agents/pf-(?:coder|cloud-reader)\.md"
-    r"|hooks/(?:coder_guard|readonly_bash|hook_shell|pf_cloud_read)\.py"
+    r"^\.claude/(?:settings[^/]*\.json|agents/[^/]+\.md"
+    r"|hooks/[^/]+\.py"
     r"|hooks/tests/test_(?:coder_guard|hook_shell|pf_cloud_read)[^/]*\.py)$"
 )
 # Directories that contain those files: a file-writing command on one could delete or replace them.
