@@ -130,3 +130,81 @@ def test_main_denied_message_has_no_fallback(cfg, monkeypatch, capsys):
     monkeypatch.setattr(w.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 1, "stderr": "PERMISSION_DENIED", "stdout": ""})())
     assert w.main(["run-services-list"]) == 1
     assert "owner must mint" in capsys.readouterr().err
+
+
+# --- Neon verbs ---------------------------------------------------------------------------------
+
+@pytest.fixture
+def neon(tmp_path, monkeypatch):
+    monkeypatch.setattr(w, "NEON_DIR", tmp_path)
+    pgpass = tmp_path / "pgpass"
+    pgpass.write_text("h.example.test:5432:db:pf_agent_read:pw\n")
+    pgpass.chmod(0o600)
+    return tmp_path
+
+
+@pytest.mark.parametrize("argv", [["neon-table-counts", "x"], ["neon-sql"], ["neon-table-counts", "--limit=1"]])
+def test_neon_refused(argv):
+    with pytest.raises(w.Refused):
+        w.parse(argv)
+
+
+@pytest.mark.parametrize("verb", sorted(w.NEON_QUERIES))
+def test_neon_queries_are_fixed_selects(verb):
+    columns, sql = w.NEON_QUERIES[verb]
+    assert sql.lstrip().upper().startswith("SELECT") and ";" not in sql
+    assert not any(word in sql.upper() for word in (" INSERT ", " UPDATE ", " DELETE ", " DROP ", " ALTER ", " CREATE "))
+    assert columns
+
+
+def test_neon_connection_ok(neon):
+    pgpass, conn = w.neon_connection()
+    assert pgpass == neon / "pgpass" and conn["user"] == "pf_agent_read" and conn["port"] == "5432"
+
+
+def test_neon_wrong_mode(neon):
+    (neon / "pgpass").chmod(0o640)
+    with pytest.raises(w.Refused, match="0600"):
+        w.neon_connection()
+
+
+def test_neon_missing_file(neon):
+    (neon / "pgpass").unlink()
+    with pytest.raises(w.Refused, match="missing"):
+        w.neon_connection()
+
+
+def test_neon_extra_file_blocks(neon):
+    (neon / "other").write_text("x")
+    with pytest.raises(w.Refused, match="unexpected file"):
+        w.neon_connection()
+
+
+def test_neon_only_the_agent_role(neon):
+    (neon / "pgpass").write_text("h:5432:db:neondb_owner:pw\n")
+    with pytest.raises(w.Refused, match="exactly"):
+        w.neon_connection()
+
+
+def test_neon_run_projects_rows_and_hides_the_host(neon, monkeypatch, capsys):
+    monkeypatch.setattr(w.shutil, "which", lambda *a, **k: "/bin/psql")
+    seen = {}
+
+    def fake(cmd, **kw):
+        seen["cmd"], seen["env"] = cmd, kw["env"]
+        return type("R", (), {"returncode": 0, "stdout": "REF_RATE_UNIT\x1f5\n", "stderr": ""})()
+
+    monkeypatch.setattr(w.subprocess, "run", fake)
+    assert w.main(["neon-reference-counts"]) == 0
+    assert json.loads(capsys.readouterr().out) == [{"table": "REF_RATE_UNIT", "rows": "5"}]
+    assert set(seen["env"]) == {"PATH", "PGPASSFILE", "PGCONNECT_TIMEOUT", "PGSSLMODE"}
+    assert seen["cmd"][-2] == "-c" and seen["cmd"][-1] == w.NEON_QUERIES["neon-reference-counts"][1]
+
+
+def test_neon_failure_hides_the_host_and_has_no_fallback(neon, monkeypatch, capsys):
+    monkeypatch.setattr(w.shutil, "which", lambda *a, **k: "/bin/psql")
+    monkeypatch.setattr(w.subprocess, "run", lambda *a, **k: type(
+        "R", (), {"returncode": 2, "stdout": "", "stderr": "connection to h.example.test failed: permission denied"})())
+    assert w.main(["neon-role"]) == 1
+    err = capsys.readouterr().err
+    assert "h.example.test" not in err and "no other credential" in err

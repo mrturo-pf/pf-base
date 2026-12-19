@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Read-only GCP wrapper for the pf-cloud-reader agent (IMP-053).
 
-Usage: python3 -I pf_cloud_read.py <verb> [args]. Only the verbs in VERBS run; every other
-word is refused. It starts gcloud from a clean environment, pinned to a dedicated
+Usage: python3 -I pf_cloud_read.py <verb> [args]. Only the verbs in VERBS and the fixed
+queries in NEON_QUERIES run; every other word is refused. It starts gcloud from a clean environment, pinned to a dedicated
 configuration directory and a short-lived access token that the owner mints, and prints a
 projection of the JSON result (fixed fields, ids hashed or removed), never the raw output.
 It fails closed: a missing, stale, wrong-mode or foreign token, or any stored credential in
 the dedicated directory, stops it; there is no fallback to another credential.
 
-IAM, not this file, is the boundary: the account behind the token holds read permissions only.
+IAM and the database grants, not this file, are the boundary: the GCP account holds read
+permissions only, and the Neon role pf_agent_read can SELECT only the four rate tables and
+alembic_version (pf-db docs/agent-read-role.md). The Neon verbs run one fixed read-only
+query each, with the role's own pgpass file, never a query the agent wrote.
 """
 from __future__ import annotations
 
@@ -45,6 +48,31 @@ VERBS = {
     "service-accounts-list": (["iam", "service-accounts", "list"], None, set()),
     "service-accounts-get-iam-policy": (["iam", "service-accounts", "get-iam-policy"], "name", set()),
     "logs-read": (["logging", "read"], "view", {"--service", "--job", "--freshness", "--limit", "--severity"}),
+}
+
+
+NEON_DIR = Path(os.environ.get("PF_NEON_READ_DIR") or Path.home() / ".config" / "pf-agent-neon")
+NEON_ROLE = "pf_agent_read"
+PRIVILEGE_SQL = (
+    "SELECT c.relname, has_table_privilege(current_user, c.oid, 'SELECT'), "
+    "has_table_privilege(current_user, c.oid, 'INSERT'), has_table_privilege(current_user, c.oid, 'UPDATE'), "
+    "has_table_privilege(current_user, c.oid, 'DELETE') FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+    "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm') ORDER BY c.relname"
+)
+REFERENCE_TABLES = ("REF_RATE_UNIT", "REF_RATE_VALUE", "REF_ECON_INDEX", "REF_TAX_BRCKT")
+# verb -> (column names, fixed SQL). No argument is ever placed in the SQL.
+NEON_QUERIES = {
+    "neon-table-counts": (["table", "approx_rows"], "SELECT relname, n_live_tup FROM pg_stat_user_tables ORDER BY relname"),
+    "neon-migration-version": (["version"], "SELECT version_num FROM alembic_version"),
+    "neon-privilege-check": (["relation", "select", "insert", "update", "delete"], PRIVILEGE_SQL),
+    "neon-reference-counts": (
+        ["table", "rows"],
+        " UNION ALL ".join(f"SELECT '{t}', count(*) FROM \"{t}\"" for t in REFERENCE_TABLES),
+    ),
+    "neon-role": (
+        ["role", "superuser", "createdb", "createrole", "bypassrls", "connection_limit"],
+        "SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolconnlimit FROM pg_roles WHERE rolname = current_user",
+    ),
 }
 
 
@@ -85,8 +113,12 @@ def read_setting(name: str, required: bool = True) -> str:
 
 
 def parse(argv: list[str]) -> tuple[str, str | None, dict[str, str]]:
+    if argv and argv[0] in NEON_QUERIES:
+        if len(argv) != 1:
+            raise Refused(f"{argv[0]} takes no argument")
+        return argv[0], None, {}
     if not argv or argv[0] not in VERBS:
-        raise Refused(f"verb not allowed; allowed: {', '.join(sorted(VERBS))}")
+        raise Refused(f"verb not allowed; allowed: {', '.join(sorted(list(VERBS) + list(NEON_QUERIES)))}")
     verb = argv[0]
     _, kind, flags = VERBS[verb]
     rest = argv[1:]
@@ -281,9 +313,55 @@ def render(verb: str, raw: str, r: Redactor) -> object:
     return out[0] if detail else out
 
 
+def neon_connection(now: float | None = None) -> tuple[Path, dict[str, str]]:
+    """The role's pgpass file and its connection fields, after the same fail-closed checks as the token."""
+    if not NEON_DIR.is_dir():
+        raise Refused(f"dedicated Neon directory missing: {NEON_DIR}; the owner must create the role")
+    extra = [p.name for p in NEON_DIR.iterdir() if p.name != "pgpass"]
+    if extra:
+        raise Refused(f"unexpected file in the dedicated Neon directory: {extra[0]}")
+    pgpass = NEON_DIR / "pgpass"
+    try:
+        info = pgpass.stat()
+    except FileNotFoundError:
+        raise Refused("pgpass file missing; the owner must run the role script") from None
+    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+        raise Refused("pgpass must be owned by the user with mode 0600")
+    fields = re.split(r"(?<!\\):", pgpass.read_text().strip(), maxsplit=4)
+    if len(fields) != 5 or fields[3] != NEON_ROLE:
+        raise Refused(f"pgpass must hold exactly the {NEON_ROLE} role")
+    host, port, database, user, _ = fields
+    return pgpass, {"host": host, "port": port, "database": database, "user": user}
+
+
+def run_neon(verb: str) -> int:
+    pgpass, conn = neon_connection()
+    columns, sql = NEON_QUERIES[verb]
+    psql = shutil.which("psql", path=os.environ.get("PATH", "") + ":/opt/homebrew/bin:/usr/local/bin")
+    if not psql:
+        raise Refused("psql not found on PATH")
+    env = {"PATH": f"{Path(psql).parent}:/usr/bin:/bin", "PGPASSFILE": str(pgpass), "PGCONNECT_TIMEOUT": "15", "PGSSLMODE": "require"}
+    cmd = [psql, "-X", "-A", "-t", "-F", "\x1f", "-v", "ON_ERROR_STOP=1", "-h", conn["host"], "-p", conn["port"],
+           "-U", conn["user"], "-d", conn["database"], "-c", sql]
+    result = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60)
+    if result.returncode != 0:
+        message = result.stderr
+        for secret in (conn["host"], conn["database"]):
+            message = message.replace(secret, "<redacted>")
+        denied = re.search(r"password authentication|permission denied|no pg_hba", message)
+        print("pf_cloud_read: " + ("Neon denied the role; the owner must check it" if denied else "psql failed")
+              + " (no other credential is tried)", file=sys.stderr)
+        return 1
+    rows = [dict(zip(columns, line.split("\x1f"))) for line in result.stdout.splitlines() if line]
+    print(json.dumps(rows, indent=2, sort_keys=True))
+    return 0
+
+
 def main(argv: list[str]) -> int:
     try:
         verb, positional, options = parse(argv)
+        if verb in NEON_QUERIES:
+            return run_neon(verb)
         token = check_directory()
         project = read_setting("project")
         gcloud = shutil.which("gcloud", path=os.environ.get("PATH", ""))
