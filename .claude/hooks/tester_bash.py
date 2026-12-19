@@ -41,7 +41,7 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+sys.path.append(os.path.dirname(os.path.realpath(__file__)))  # after the standard library
 
 try:  # an import error exits 1, which does not block: fail closed instead
   from hook_shell import (  # noqa: E402

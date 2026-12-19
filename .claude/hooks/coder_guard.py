@@ -10,18 +10,16 @@ check proposed in docs/agents/scope-check-proposal.md.
 
 Edit/Write: the target, after resolving symlinks, must be inside the workspace
 (`CLAUDE_PROJECT_DIR`). `.claude/` and `improvements/records/` are editable (owner decision,
-2026-12-13) except the guard itself: `settings*.json`, `agents/pf-coder.md`, `hooks/coder_guard.py`,
-`hooks/readonly_bash.py`, `hooks/hook_shell.py` and their tests (`GUARD_FILES`); file-writing commands
-may not name the folders that hold them (`GUARD_DIRS`). Paths inside any `.git` directory are blocked too.
+2026-12-13) except the guard itself, defined in `hook_shell.GUARD_FILES`: `settings*.json`, every adapter in
+`agents/`, every module next to the hooks, the tests of the guards, the `pf-git` role and `sync-agents.py`; file-writing
+commands may not name the folders that hold them (`GUARD_DIRS`). Paths inside any `.git` directory are blocked too.
 
 Bash is blocked when it contains any of:
   - `&` as a background operator, multi-line input, command substitution, or a
     redirection into a protected or out-of-workspace path;
-  - git other than an allowlist: read, stage, and (on an explicit user command, per
-    pf-coder.md) commit, push, branch, switch, checkout, merge, rebase, tag, stash,
-    fetch, pull, reset, cherry-pick, revert. Never config, remote, clean, hooks
-    bypass (`--no-verify`), `reset --hard`, or a force/delete/mirror/prune push;
-  - gh (except the one `gh pr create` form below), gcloud, gsutil, bq, psql, sudo, and
+  - git other than the read-only allowlist (status, diff, log, show, ...): every git write, including
+    stage, commit, branch, push, checkout and restore, belongs to `pf-git` (IMP-054), with its own guard;
+  - gh (every form, including `gh pr create`, which belongs to `pf-git`), gcloud, gsutil, bq, psql, sudo, and
     `docker push|login`, `npm publish`;
   - clasp other than status/pull/deployments/versions/logs, and `make push`;
   - applying migrations: alembic `upgrade`, `downgrade` or `stamp`, and the make targets that wrap them
@@ -32,13 +30,6 @@ Bash is blocked when it contains any of:
   - file-writing commands (cp, mv, rm, tee, touch, mkdir, sed -i, ...) aimed outside
     the workspace;
   - a `*_DATABASE_URL=` assignment whose host is not loopback.
-
-The one gh form allowed is `[unset <proxy/CA vars> &&] gh pr create <flags>` as the whole
-command line (see `parse_gh_pr_create`): literal `gh`, no wrapper or nesting, required
-`--repo mrturo-pf/<name> --head <branch> --base main --title <t> --body <b>`, optional
-`--draft`, no other flag. When the line matches, the hook exits 0 and prints a
-`permissionDecision: "ask"` JSON so the user is always prompted; every other gh use stays
-blocked.
 
 Command names are matched case-insensitively (`GH`, `GIT`, `Sudo`, `ENV`, `Bash`): the
 default macOS filesystem runs the real binary for any capitalization. Arguments keep
@@ -67,14 +58,15 @@ import json
 import os
 import posixpath
 import re
-import shlex
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+sys.path.append(os.path.dirname(os.path.realpath(__file__)))  # after the standard library
 
 try:  # an import error exits 1, which does not block: fail closed instead
   from hook_shell import (  # noqa: E402
     UNSUPPORTED,
+    GUARD_DIRS,
+    GUARD_FILES,
     Segment,
     basename,
     database_url_problem,
@@ -92,52 +84,22 @@ except Exception as import_error:
 # Owner decision (2026-12-13): pf-coder may edit `.claude/` and `improvements/records/`, except
 # the files that make this guard work (below). Nothing else is path-protected.
 PROTECTED: tuple[str, ...] = ()
-# The guard, the helpers it imports, its tests, the settings that register it, and the adapter whose
-# frontmatter attaches it: editing any of them would let the agent lift its own limits.
-# Every adapter and every module next to the hooks counts: python puts the script's folder first on
-# sys.path, so a new `hooks/json.py` would replace the standard library module for the next hook.
-GUARD_FILES = re.compile(
-    r"^\.claude/(?:settings[^/]*\.json|agents/[^/]+\.md"
-    r"|hooks/[^/]+\.py"
-    r"|hooks/tests/test_(?:coder_guard|hook_shell|pf_cloud_read)[^/]*\.py)$"
-)
-# Directories that contain those files: a file-writing command on one could delete or replace them.
-GUARD_DIRS = {".claude", ".claude/agents", ".claude/hooks", ".claude/hooks/tests"}
 GUARD_MESSAGE = "the guard, its helpers, tests and settings, and pf-coder.md are not editable by pf-coder"
 ANY_DATABASE_URL = re.compile(r"(?:^|[\s;&|])(?:export\s+)?[A-Z0-9_]*DATABASE_URL=")
 
 BLOCKED_COMMANDS = {
     "gh", "gcloud", "gsutil", "bq", "psql", "sudo", "su", "doas", "twine",
 }
-# The only gh form pf-coder may run: `gh pr create`, behind a hook-driven user prompt.
-GH_UNSET_ALLOWED = {
-    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
-    "http_proxy", "https_proxy", "all_proxy", "no_proxy",
-    "SSL_CERT_FILE", "_SSL_CERT_FILE",
-}
-GH_REQUIRED_FLAGS = ("--repo", "--head", "--base", "--title", "--body")
-GH_REPO = re.compile(r"mrturo-pf/[A-Za-z0-9][A-Za-z0-9._-]*")
-GH_HEAD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
-GH_ASK_REASON = "pf-coder wants to open a pull request; confirm the user commanded it"
 GIT_ALLOWED = {
     "status", "diff", "log", "show", "rev-parse", "ls-files", "blame", "shortlog",
-    "cat-file", "ls-tree", "describe", "merge-base", "grep", "add", "rm", "mv",
-    "restore", "checkout", "check-ignore", "diff-tree", "show-ref", "version", "help",
-    # history, branch, and remote operations: only on an explicit user command (see pf-coder.md)
-    "commit", "push", "branch", "switch", "merge", "rebase", "tag", "stash", "fetch",
-    "pull", "reset", "cherry-pick", "revert",
+    "cat-file", "ls-tree", "describe", "merge-base", "grep", "check-ignore", "diff-tree",
+    "show-ref", "version", "help",
 }
-NO_VERIFY = ("--no-verify",)
-PUSH_DESTRUCTIVE = ("--force", "--delete", "--mirror", "--prune")
 GIT_GLOBAL_SAFE = {"--no-pager", "-P", "--no-optional-locks"}
 # --no-index reads any directory, ignoring .gitignore and the credential name checks.
 GIT_BLOCKED_PREFIXES = ("--output", "--open-files-in-pager", "--no-index")
 CONTRACT_DIR = re.compile(r"^modules/[^/]+/tests/(?:contract|acceptance)(?:/|$)")
 CONTRACT_MESSAGE = "contract and acceptance tests belong to pf-tester; pf-coder may read and run them but not write"
-# git subcommands that write files named by pathspecs.
-GIT_WRITERS = {"rm", "mv", "restore", "checkout"}
-# Pathspecs that mean "the whole repository": they would discard other agents' work.
-WHOLE_TREE = {".", "./", "*", ":/", ":/*", ":(top)"}
 CLASP_ALLOWED = {"status", "pull", "deployments", "versions", "logs", "help"}
 CLASP_SAFE_FLAGS = {"--version", "-v", "--help", "-h"}
 ALEMBIC_BLOCKED = {"upgrade", "downgrade", "stamp"}
@@ -205,26 +167,6 @@ def check_git(args: list[str], root: str, base: str | None) -> str | None:
         subcommand == "grep" and any(w == "-O" or short_cluster_has(w, "O") for w in rest)
     ):
         return "git option that writes a file or runs a program is not allowed"
-    if subcommand in {"checkout", "restore", "rm"} and WHOLE_TREE.intersection(rest):
-        return f"git {subcommand} on the whole tree is not allowed; name the files"
-    if any(blocked_option(w, NO_VERIFY) for w in rest) or (
-        subcommand == "commit" and any(short_cluster_has(w, "n") for w in rest if not w.startswith("--"))
-    ):
-        return "skipping git hooks (--no-verify) is not allowed"
-    if subcommand == "push" and any(
-        blocked_option(w, PUSH_DESTRUCTIVE) or short_cluster_has(w, "fd") or w.startswith(("+", ":"))
-        for w in rest
-    ):
-        return "force, delete, mirror, prune, and `+`/`:` refspecs on git push are not allowed"
-    if subcommand == "reset" and "--hard" in rest:
-        return "git reset --hard discards work and is not allowed"
-    if subcommand in GIT_WRITERS:
-        for word in rest:
-            if word.startswith(":") or blocked_option(word, ("--pathspec-from-file",)):
-                return f"git pathspec magic or a pathspec file on `git {subcommand}` cannot be checked: {word}"
-            problem = contract_write_problem(word, root, base) or guard_write_problem(word, root, base, True)
-            if problem:
-                return problem
     return None
 
 
@@ -280,95 +222,10 @@ def recursive_grep(command: str, args: list[str]) -> bool:
     )
 
 
-def gh_flag_problem(args: list[str]) -> str | None:
-    """Validate the words after `gh pr create`: long flags only, each once, no positionals."""
-    seen: dict[str, str] = {}
-    index = 0
-    while index < len(args):
-        word = args[index]
-        index += 1
-        if not word.startswith("--") or word == "--":
-            return f"gh pr create accepts only long flags, not: {word}"
-        name, has_value, value = word.partition("=")
-        if name in seen:
-            return f"gh pr create flag repeated: {name}"
-        if name == "--draft":
-            if has_value:
-                return "gh pr create --draft takes no value"
-            seen[name] = ""
-            continue
-        if name not in GH_REQUIRED_FLAGS:
-            return f"gh pr create flag not allowed: {name}"
-        if not has_value:
-            if index >= len(args):
-                return f"gh pr create flag without a value: {name}"
-            value = args[index]  # a value may start with `--`: it is the literal value
-            index += 1
-        seen[name] = value
-    missing = [flag for flag in GH_REQUIRED_FLAGS if flag not in seen]
-    if missing:
-        return f"gh pr create requires {', '.join(missing)}"
-    if not GH_REPO.fullmatch(seen["--repo"]):
-        return "gh pr create --repo must be mrturo-pf/<repository>"
-    if not GH_HEAD.fullmatch(seen["--head"]):
-        return "gh pr create --head must be a plain branch name"
-    if seen["--base"] != "main":
-        return "gh pr create --base must be main"
-    for flag in ("--title", "--body"):
-        text = seen[flag]
-        if not text.strip() or "\n" in text or "\r" in text:
-            return f"gh pr create {flag} must be a non-empty single line"
-        if "@" in text:
-            return f"gh pr create {flag} may not contain @ (it notifies a real person)"
-    return None
-
-
-def gh_separators_ok(command: str, expected: int) -> bool:
-    """Only `&&` (expected times) and no redirection, pipe, group or other operator."""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    try:
-        tokens = list(lexer)
-    except ValueError:
-        return False
-    return [t for t in tokens if t and all(c in "();<>|&" for c in t)] == ["&&"] * expected
-
-
-def parse_gh_pr_create(command: str) -> tuple[bool, str | None]:
-    """Return (is_attempt, problem) for a whole command line at the top level.
-
-    An attempt is a last segment whose command word is literally `gh` (any case, no path)
-    followed by `pr create`. Anything else returns (False, None) and falls through to the
-    normal rules, which block gh. An attempt returns a problem unless the whole line is
-    `[unset <allowed vars> &&] gh pr create <valid flags>`.
-    """
-    segments, problem = split_segments(command, allow_redirects=True)
-    if problem or not segments:
-        return False, None
-    last = segments[-1]
-    if "/" in last.words[0] or last.words[0].lower() != "gh" or last.words[1:3] != ["pr", "create"]:
-        return False, None
-    if len(segments) > 2 or not gh_separators_ok(command, len(segments) - 1):
-        return True, "gh pr create must be the whole command, optionally after `unset <proxy vars> &&`"
-    if last.write_targets or last.read_targets:
-        return True, "gh pr create may not use redirections"
-    if len(segments) == 2:
-        first = segments[0]
-        if (
-            first.words[0] != "unset"
-            or len(first.words) < 2
-            or not set(first.words[1:]) <= GH_UNSET_ALLOWED
-            or first.write_targets
-            or first.read_targets
-        ):
-            return True, "only `unset` of the proxy and CA variables may precede gh pr create"
-    return True, gh_flag_problem(last.words[3:])
-
-
-def check_words(words: list[str], root: str, base: str | None, allow_gh: bool = False) -> str | None:
+def check_words(words: list[str], root: str, base: str | None) -> str | None:
     # Lowercase only the command word (see the module docstring); arguments keep their case.
     command, args = basename(words[0]).lower(), words[1:]
-    if command in BLOCKED_COMMANDS and not (allow_gh and command == "gh"):
+    if command in BLOCKED_COMMANDS:
         return f"{command} is not allowed"
     problem = credential_problem(command, args)  # first: git and clasp return early below
     if problem:
@@ -408,7 +265,7 @@ def check_words(words: list[str], root: str, base: str | None, allow_gh: bool = 
     return None
 
 
-def check_segment(segment: Segment, root: str, base: str | None, depth: int, allow_gh: bool = False) -> str | None:
+def check_segment(segment: Segment, root: str, base: str | None, depth: int) -> str | None:
     for target in segment.write_targets:
         if target == "/dev/null":
             continue
@@ -435,7 +292,7 @@ def check_segment(segment: Segment, root: str, base: str | None, depth: int, all
         if basename(word) == "push-target.sh":
             return "push-target.sh publishes to Apps Script and is not allowed"
     if unwrapped.words:
-        problem = check_words(unwrapped.words, root, base, allow_gh)
+        problem = check_words(unwrapped.words, root, base)
         if problem:
             return problem
     for line in unwrapped.nested:
@@ -448,11 +305,6 @@ def check_segment(segment: Segment, root: str, base: str | None, depth: int, all
 def check_command(command: str, root: str, base: str | None, depth: int = 0) -> str | None:
     if depth > 4:
         return "commands nested too deeply"
-    gh_form = False
-    if depth == 0:  # nested lines (bash -c, eval, find -exec) never get the gh exemption
-        gh_form, problem = parse_gh_pr_create(command)
-        if problem:
-            return problem
     segments, problem = split_segments(command, allow_redirects=True)
     if problem:
         return problem
@@ -465,7 +317,7 @@ def check_command(command: str, root: str, base: str | None, depth: int = 0) -> 
                 return f"cd target not allowed: {problem}"
             base = os.path.realpath(os.path.join(base or root, os.path.expanduser(segment.words[1])))
             continue
-        problem = check_segment(segment, root, base, depth, allow_gh=gh_form and segment is segments[-1])
+        problem = check_segment(segment, root, base, depth)
         if problem:
             return problem
     return None
@@ -481,18 +333,6 @@ def check_bash(command: str, root: str, cwd: str | None) -> str | None:
 
 def check_edit(path: str, root: str, cwd: str | None) -> str | None:
     return path_problem(path, root, cwd, PROTECTED) or contract_write_problem(path, root, cwd) or guard_write_problem(path, root, cwd)
-
-
-def ask_user(reason: str) -> int:
-    """Exit 0 with a PreToolUse `ask` decision: Claude Code prompts the user before the call."""
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": reason,
-        }
-    }))
-    return 0
 
 
 def main() -> int:
@@ -511,8 +351,6 @@ def main() -> int:
         if not isinstance(command, str):
             return block("no command in the tool input; blocking")
         problem = check_bash(command, root, cwd)
-        if not problem and parse_gh_pr_create(command) == (True, None):
-            return ask_user(GH_ASK_REASON)
     elif tool in {"Edit", "Write", "MultiEdit", "NotebookEdit"}:
         path = tool_input.get("file_path") or tool_input.get("notebook_path")
         if not isinstance(path, str) or not path:

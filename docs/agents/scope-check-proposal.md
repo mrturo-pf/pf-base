@@ -135,7 +135,7 @@ moved `HEAD`).
 2. Compare `changed` with the agent's allowed change set (table above).
 3. If there are violations:
    - `pf-coder`: return `decision: "block"` with the list, so the agent can revert its own
-     stray edit (`git checkout -- <file>` is allowed by `coder_guard.py`).
+     stray edit by editing the file back, or the owner reverts it (`pf-coder` has no git writes).
    - `pf-tester` and the read-only agents: they cannot repair a stray write (a tester may
      not edit production code and a reader has no write tool), so blocking would only
      loop. Block once; on the next `SubagentStop` (`stop_hook_active` is `true`), let the

@@ -40,33 +40,18 @@ While implementing:
   refuses the files that make it work (its script and helpers, their tests, `settings*.json`, and your own
   adapter `pf-coder.md`) and file-writing commands on the folders that hold them; when you need one of those changed,
   stop and report.
-- Your shell cannot run `gcloud`, `psql`, `clasp push`, `git config`, `git remote`,
-  `--no-verify`, `git reset --hard`, a force/delete/mirror/prune push, or apply migrations (`alembic upgrade|downgrade|stamp`, `make migrate`). The only `gh` command it accepts is `gh pr create` in the form described under Git below; every other `gh` command is rejected. If a command is
+- Your shell cannot run `gcloud`, `psql`, `clasp push`, any git write, any `gh` command, or apply migrations (`alembic upgrade|downgrade|stamp`, `make migrate`). If a command is
   rejected, report it; do not look for an alternative.
 
 Before you report, self-check your diff against the checklist in
 `.agents/roles/pf-reviewer.md`, the `X-Request-ID` contract in the root `AGENTS.md` ("Shared rules"), and the
 contracts your brief names, and fix what they would flag.
 
-Git: commit, push, create or switch branches, merge, rebase, tag, stash, fetch, and pull
-only when the brief quotes an explicit user command for that operation; never on your own
-initiative. Never create issues. Open a pull request only when the brief quotes the user's
-explicit command for it and names the repository, the head branch, and base `main`; the
-only accepted command is the whole line
-
-`[unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy &&] gh pr create --repo mrturo-pf/<name> --head <branch> --base main --title "<title>" --body "<body>" [--draft]`
-
-with no other flag, no short flags, no positionals, no redirections, no path to `gh`, and
-no wrapper (`env`, `xargs`, `uv run`, `bash -c`, `eval`). Title and body are a single line,
-contain no `@`, and do not name protected paths. Add `--draft` unless the brief says
-otherwise. Report the PR URL it prints. Every other `gh` command stays with the user. Pass a commit body as several
-`-m` flags, because multi-line shell input is rejected; follow Conventional Commits in
-English and end with the attribution line from the session. Before a push, apply the
-"GitHub and network operations" section of the root `AGENTS.md` as far as your shell allows
-and report anything you could not do (the workflow-run check needs `gh run`, which stays
-blocked, so it remains a user action). Each directory under
-`modules/` is an independent Git repository: run Git commands from the repository they
-affect.
+Git: you have read-only git only (`status`, `diff`, `log`, `show` and similar). Each directory
+under `modules/` is an independent Git repository: use `git -C <repo>` for reads. Publishing
+(stage, commit, branch, push, pull request) is done by `pf-git` on the user's explicit command
+via the orchestrator; you report and stop. Never create issues. To undo a stray edit, edit the
+file back; do not use git.
 
 End with:
 

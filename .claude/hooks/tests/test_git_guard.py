@@ -1,0 +1,392 @@
+"""git_guard.py: the exact git and gh write forms of the pf-git agent (IMP-054).
+
+Real repositories under tmp_path: no network and no GitHub; the remote-tracking ref origin/main is made by hand.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HOOKS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOOKS))
+
+import git_guard  # noqa: E402
+from readonly_bash import credential_problem  # noqa: E402
+
+HOOK = HOOKS / "readonly_bash.py"
+PUSH = "push -u origin refs/heads/feat/x:refs/heads/feat/x"
+GH = "gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title t --body b"
+
+
+def git(repo, *args):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t.t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t.t")
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, env=env).stdout
+
+
+@pytest.fixture
+def ws(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    root = (tmp_path / "pf").resolve()
+    root.mkdir()
+    git(root, "init", "-q", "-b", "main")
+    (root / "a.txt").write_text("a")
+    git(root, "add", "a.txt")
+    git(root, "commit", "-q", "-m", "init")
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    git(root, "remote", "add", "origin", "https://github.com/mrturo-pf/pf-base.git")
+    git(root, "switch", "-q", "-c", "feat/x")
+    (root / "b.txt").write_text("b")
+    git(root, "add", "b.txt")
+    git(root, "commit", "-q", "-m", "work")
+    return root
+
+
+def verdict(root, line):
+    return git_guard.evaluate(f"git -C {root} {line}", str(root), credential_problem)
+
+
+def test_reads_and_other_commands_pass_to_the_read_only_rules(ws):
+    for line in ("status", "log --oneline", "diff --cached --name-only", "show HEAD"):
+        assert verdict(ws, line) == ("pass", None)
+    assert git_guard.evaluate("ls", str(ws), credential_problem) == ("pass", None)
+    assert git_guard.evaluate("gh pr view 1", str(ws), credential_problem) == ("pass", None)
+    assert git_guard.evaluate("gh pr merge 1", str(ws), credential_problem) == ("pass", None)
+
+
+def test_add_explicit_files_only(ws):
+    (ws / "c.txt").write_text("c")
+    assert verdict(ws, "add -- c.txt") == ("allow", None)
+    assert verdict(ws, "add -- c.txt b.txt") == ("allow", None)
+    for line in ("add -A", "add .", "add -- .", "add -- '*.txt'", "add -u", "add c.txt", "add -- ../x", "add -- /etc/hosts",
+                 "add -- ':!c.txt'", "add -f -- c.txt", "add -- -p", "add --"):
+        assert verdict(ws, line)[0] == "deny", line
+
+
+def test_add_refuses_directories_guard_files_and_credentials(ws):
+    (ws / "d").mkdir()
+    (ws / ".claude/hooks").mkdir(parents=True)
+    (ws / ".claude/hooks/x.py").write_text("x")
+    (ws / ".env.prod").write_text("x")
+    (ws / "link").symlink_to("/etc")
+    for name in ("d", ".claude/hooks/x.py", ".env.prod", "link/hosts", "Makefile", ".github/workflows/ci.yml", ".githooks/pre-commit", ".gitmodules"):
+        assert verdict(ws, f"add -- {name}")[0] == "deny", name
+
+
+def test_commit_checks_the_staged_set(ws):
+    assert verdict(ws, "commit -m x")[0] == "deny"  # nothing staged
+    (ws / "c.txt").write_text("c")
+    git(ws, "add", "c.txt")
+    assert verdict(ws, "commit -m 'feat: x' -m 'Co-Authored-By: A'") == ("allow", None)
+    for line in ("commit --amend -m x", "commit -a -m x", "commit -am x", "commit -n -m x", "commit --no-verify -m x",
+                 "commit -m x --author=a", "commit -F f", "commit", "commit -m", "commit -m ''", "commit --allow-empty -m x",
+                 "commit -c x -m y", "commit --date=2020-01-01 -m x"):
+        assert verdict(ws, line)[0] == "deny", line
+
+
+@pytest.mark.parametrize("name", [".claude/hooks/x.py", ".env.prod", "Makefile", ".github/workflows/ci.yml", ".githooks/pre-push", "sub/Makefile", ".gitmodules"])
+def test_commit_refuses_protected_staged_paths(ws, name):
+    path = ws / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("x")
+    git(ws, "add", "-f", name)
+    assert verdict(ws, "commit -m x")[0] == "deny"
+
+
+def test_commit_refuses_dirty_hook_paths_and_hooks(ws):
+    (ws / "c.txt").write_text("c")
+    git(ws, "add", "c.txt")
+    (ws / ".githooks").mkdir()
+    (ws / ".githooks/pre-commit").write_text("x")  # untracked
+    assert "not clean" in verdict(ws, "commit -m x")[1]
+    (ws / ".githooks/pre-commit").unlink()
+    (ws / ".git/hooks/pre-commit").write_text("#!/bin/sh\n")
+    assert ".git/hooks" in verdict(ws, "commit -m x")[1]
+
+
+def test_switch(ws):
+    for line in ("switch -c feat/new", "switch main", "switch feat/x", "switch docs/y-z"):
+        assert verdict(ws, line) == ("allow", None), line
+    for line in ("switch -c main", "switch -c Feat/x", "switch -c wip", "switch -f main", "switch --detach", "switch -c feat/x HEAD~1",
+                 "switch -c feat/..", "switch -c feat/a.lock", "switch HEAD", "switch -C feat/x"):
+        assert verdict(ws, line)[0] == "deny", line
+
+
+def test_fetch_and_pull(ws):
+    assert verdict(ws, "fetch") == ("allow", None)
+    assert verdict(ws, "fetch origin") == ("allow", None)
+    for line in ("fetch --all", "fetch origin main", "fetch --upload-pack=x", "fetch https://example.com/x.git"):
+        assert verdict(ws, line)[0] == "deny", line
+    assert verdict(ws, "pull --ff-only") == ("allow", None)
+    assert verdict(ws, "pull --ff-only origin main") == ("allow", None)
+    for line in ("pull", "pull --rebase", "pull --ff-only origin feat/x", "pull --ff-only upstream main", "pull --no-ff"):
+        assert verdict(ws, line)[0] == "deny", line
+    (ws / "a.txt").write_text("changed")
+    assert "clean" in verdict(ws, "pull --ff-only")[1]
+
+
+def test_push_asks_and_lists_the_outgoing_files(ws):
+    kind, reason = verdict(ws, PUSH)
+    assert kind == "ask" and "feat/x" in reason and "b.txt" in reason and "1 commits" in reason
+    assert verdict(ws, "push origin refs/heads/feat/x:refs/heads/feat/x")[0] == "ask"
+
+
+@pytest.mark.parametrize("line", [
+    "push origin feat/x", "push -u origin feat/x", "push", "push -u", "push origin",
+    "push origin refs/heads/main:refs/heads/main", "push origin refs/heads/feat/x:refs/heads/main",
+    "push origin +refs/heads/feat/x:refs/heads/feat/x", "push origin :refs/heads/feat/x",
+    "push --force origin refs/heads/feat/x:refs/heads/feat/x", "push -f origin refs/heads/feat/x:refs/heads/feat/x",
+    "push --delete origin feat/x", "push --all origin", "push --tags origin", "push --mirror origin",
+    "push upstream refs/heads/feat/x:refs/heads/feat/x", "push https://github.com/mrturo-pf/x.git refs/heads/feat/x:refs/heads/feat/x",
+    "push origin refs/heads/wip:refs/heads/wip", "push origin refs/heads/Feat/x:refs/heads/Feat/x", "push origin heads/main",
+    "push origin HEAD", "push origin refs/tags/v1:refs/tags/v1", "push --no-verify origin refs/heads/feat/x:refs/heads/feat/x",
+    "push --receive-pack=x origin refs/heads/feat/x:refs/heads/feat/x", "push --exec=x origin refs/heads/feat/x:refs/heads/feat/x",
+    "push origin refs/heads/feat/x:refs/heads/feat/x extra", "push -u -u origin refs/heads/feat/x:refs/heads/feat/x",
+])
+def test_push_refusals(ws, line):
+    assert verdict(ws, line)[0] == "deny", line
+
+
+def test_push_refuses_protected_paths_in_the_outgoing_diff(ws):
+    (ws / ".github/workflows").mkdir(parents=True)
+    (ws / ".github/workflows/ci.yml").write_text("x")
+    git(ws, "add", ".github/workflows/ci.yml")
+    git(ws, "commit", "-q", "-m", "ci")
+    assert "workflow" in verdict(ws, PUSH)[1]
+
+
+def test_push_needs_origin_main_and_the_branch(ws):
+    git(ws, "update-ref", "-d", "refs/remotes/origin/main")
+    assert "outgoing commits" in verdict(ws, PUSH)[1]
+
+
+@pytest.mark.parametrize("config", [
+    ("remote.origin.pushurl", "https://example.com/x.git"),
+    ("remote.origin.push", "refs/heads/feat/x:refs/heads/main"),
+    ("url.https://example.com/.pushInsteadOf", "https://github.com/"),
+    ("url.https://example.com/.insteadOf", "https://github.com/"),
+    ("remote.origin.url", "https://example.com/x.git"),
+])
+def test_push_refuses_remote_rewriting_config(ws, config):
+    git(ws, "config", *config)
+    assert verdict(ws, PUSH)[0] == "deny"
+
+
+def test_repository_must_be_an_absolute_top_level_inside_the_workspace(ws, tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    git(other, "init", "-q")
+    (ws / "sub").mkdir()
+    for line in (f"git add -- a.txt", "git -C . add -- a.txt", "git -C sub add -- a.txt", f"git -C {ws}/sub add -- a.txt",
+                 f"git -C {other} add -- a.txt", f"git -C {ws}/.. add -- a.txt", "git --no-pager commit -m x",
+                 f"git -c core.hooksPath=/x -C {ws} commit -m x", f"git --git-dir={ws}/.git commit -m x",
+                 f"git -C {ws} -C {ws} add -- a.txt"):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+    assert git_guard.evaluate("git add -- a.txt", "", credential_problem)[0] == "deny"
+    assert git_guard.evaluate(f"git -C {ws} add -- a.txt", "", credential_problem)[0] == "deny"
+
+
+def test_a_write_must_be_the_whole_line(ws):
+    (ws / "c.txt").write_text("c")
+    for line in (f"git -C {ws} add -- c.txt && git -C {ws} commit -m x", f"git -C {ws} add -- c.txt; ls", f"ls | git -C {ws} add -- c.txt",
+                 f"git -C {ws} add -- c.txt > out", f"git -C {ws} add -- c.txt 2>&1", f"git -C {ws} add -- c.txt &"):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+
+
+def test_gh_pr_create(ws):
+    unset = "unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy SSL_CERT_FILE _SSL_CERT_FILE"
+    for line in (GH, GH + " --draft", f"{unset} && {GH}", GH.replace("--title t", "--title 'feat: x'"),
+                 "gh pr create --repo=mrturo-pf/pf-db --head=fix/a.b_c --base=main --title=t --body=b".replace("a.b_c", "a-b")):
+        kind, reason = git_guard.evaluate(line, str(ws), credential_problem)
+        assert kind == "ask" and "pull request" in reason, line
+    for line in (GH.replace("--head feat/x", "--head main"), GH.replace("--head feat/x", "--head Feat/x"), GH.replace("--head feat/x", "--head wip"),
+                 GH.replace("--base main", "--base dev"), GH.replace("mrturo-pf/pf-base", "other/pf-base"), GH + " --web", GH + " -d",
+                 GH.replace("--body b", "--body '@someone'"), GH + " --title again", "gh pr create", f"unset FOO && {GH}",
+                 f"{GH} && ls", f"echo x | {GH}", f"{GH} > out", f"cd x && {GH}", f"unset HTTP_PROXY ; {GH}"):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+
+
+# End to end through readonly_bash.main with the agent type, as the session-wide hook sees it.
+def run_hook(root, command, agent_type="pf-git"):
+    payload = {"agent_id": "a", "agent_type": agent_type, "tool_input": {"command": command}}
+    env = {"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(root), "HOME": str(root.parent)}
+    return subprocess.run([sys.executable, "-I", str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, env=env)
+
+
+def test_pf_git_end_to_end(ws):
+    (ws / "c.txt").write_text("c")
+    allowed = run_hook(ws, f"git -C {ws} add -- c.txt")
+    assert allowed.returncode == 0 and allowed.stdout == ""  # never an explicit "allow" decision
+    asked = run_hook(ws, f"git -C {ws} {PUSH}")
+    decision = json.loads(asked.stdout)["hookSpecificOutput"]
+    assert asked.returncode == 0 and decision["permissionDecision"] == "ask" and decision["hookEventName"] == "PreToolUse"
+    assert run_hook(ws, f"git -C {ws} push --force origin feat/x").returncode == 2
+    assert run_hook(ws, "touch /tmp/pf-sandbox-probe").returncode == 2
+    assert run_hook(ws, f"git -C {ws} log --oneline").returncode == 0
+    for line in ("checkout -b feat/y", "checkout -- a.txt", "restore a.txt", "rm a.txt", "mv a.txt z", "merge feat/x", "rebase main",
+                 "reset --hard", "branch -D feat/x", "branch feat/y", "tag v1", "stash", "clean -fd", "cherry-pick abc", "revert abc",
+                 "config user.name x", "remote set-url origin x", "gc"):
+        assert run_hook(ws, f"git -C {ws} {line}").returncode == 2, line  # not a write form: the read-only rules refuse it
+    assert run_hook(ws, f"git -C {ws} add -- $HOME").returncode == 2  # first-stage screen
+    assert run_hook(ws, f"git -C {ws} add -- `id`").returncode == 2
+
+
+@pytest.mark.parametrize("agent_type", ["general-purpose", "Explore", "pf-reader", "pf-cloud-reader", "pf-reviewer", "unknown-agent"])
+def test_no_other_agent_reaches_the_write_forms(ws, agent_type):
+    (ws / "c.txt").write_text("c")
+    for line in (f"git -C {ws} add -- c.txt", f"git -C {ws} {PUSH}", GH, f"git -C {ws} commit -m x"):
+        assert run_hook(ws, line, agent_type).returncode == 2, (agent_type, line)
+
+
+def test_pf_coder_is_left_to_its_own_hook(ws):
+    assert run_hook(ws, f"git -C {ws} commit -m x", "pf-coder").returncode == 0  # coder_guard decides (and refuses it)
+
+
+def test_a_broken_git_guard_blocks_pf_git_only(ws, tmp_path):
+    copy = tmp_path / "hooks"
+    copy.mkdir()
+    for name in ("readonly_bash.py", "hook_shell.py"):
+        (copy / name).write_text((HOOKS / name).read_text())
+    (copy / "git_guard.py").write_text("raise RuntimeError('boom')\n")
+    payload = {"agent_id": "a", "agent_type": "pf-git", "tool_input": {"command": f"git -C {ws} add -- a.txt"}}
+    env = {"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(ws)}
+    done = subprocess.run([sys.executable, "-I", str(copy / "readonly_bash.py")], input=json.dumps(payload), capture_output=True, text=True, env=env)
+    assert done.returncode == 2 and "internal error" in done.stderr
+    payload["agent_type"] = "pf-reader"
+    payload["tool_input"]["command"] = "ls"
+    done = subprocess.run([sys.executable, "-I", str(copy / "readonly_bash.py")], input=json.dumps(payload), capture_output=True, text=True, env=env)
+    assert done.returncode == 0
+
+
+# Findings of the security review of the implementation.
+def test_a_hash_inside_a_word_cannot_hide_the_rest_of_the_line(ws):
+    # shlex treats `#` as a comment character; the shell does not, so `fetch origin#; <anything>` ran the rest unseen.
+    for line in (f"git -C {ws} fetch origin#; git push --force origin main", f"git -C {ws} commit -m 'x#y'; ls",
+                 f"{GH}#; gh pr merge 1"):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+    assert run_hook(ws, f"git -C {ws} fetch origin#; git push --force origin main").returncode == 2
+    assert run_hook(ws, "ls a#; rm -rf x", "pf-reader").returncode == 2
+    assert run_hook(ws, "cat a#; touch b", "general-purpose").returncode == 2
+
+
+def test_push_checks_every_outgoing_commit_not_the_net_diff(ws):
+    (ws / ".env.prod").write_text("secret")
+    git(ws, "add", "-f", ".env.prod")
+    git(ws, "commit", "-q", "-m", "oops")
+    git(ws, "rm", "-q", ".env.prod")
+    git(ws, "commit", "-q", "-m", "remove it")
+    assert verdict(ws, PUSH)[0] == "deny"
+
+
+@pytest.mark.parametrize("name", [".github/actions/x/action.yml", "rules/common.mk", ".gitattributes", "prod key.pem", "my .env"])
+def test_more_protected_names(ws, name):
+    path = ws / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("x")
+    assert verdict(ws, f"add -- '{name}'")[0] == "deny", name
+
+
+def test_add_normalizes_paths_before_matching(ws):
+    for name in ("./.github/workflows/ci.yml", ".github//workflows/x.yml", "scripts/./quality/x.py", "./Makefile"):
+        assert verdict(ws, f"add -- '{name}'")[0] == "deny", name
+
+
+def test_protected_paths_use_the_resolved_workspace_root(ws, tmp_path):
+    link = tmp_path / "pf-link"
+    link.symlink_to(ws)
+    (ws / "scripts").mkdir()
+    (ws / "scripts/sync-agents.py").write_text("x")
+    (ws / ".agents/roles").mkdir(parents=True)
+    (ws / ".agents/roles/pf-git.md").write_text("x")
+    for name in ("scripts/sync-agents.py", ".agents/roles/pf-git.md", ".claude/hooks/json/__init__.py"):
+        assert git_guard.protected_problem(name, str(ws), str(link), credential_problem), name
+
+
+def test_fetch_and_pull_check_the_remote(ws):
+    git(ws, "remote", "add", "other", "https://example.com/x.git")
+    assert verdict(ws, "fetch")[0] == "deny" and verdict(ws, "pull --ff-only")[0] == "deny"
+    git(ws, "remote", "remove", "other")
+    git(ws, "config", "remote.origin.url", "https://example.com/x.git")
+    assert verdict(ws, "fetch")[0] == "deny" and verdict(ws, "pull --ff-only")[0] == "deny"
+
+
+def test_hooks_path_and_shared_hook_scripts_must_be_clean(ws):
+    (ws / "c.txt").write_text("c")
+    git(ws, "add", "c.txt")
+    git(ws, "config", "core.hooksPath", "/tmp/elsewhere")
+    assert "hooksPath" in verdict(ws, "commit -m x")[1]
+    git(ws, "config", "core.hooksPath", ".githooks")
+    assert verdict(ws, "commit -m x") == ("allow", None)
+    # a module repository: the workspace scripts/quality it runs is outside its own status
+    module = ws / "modules/m"
+    module.mkdir(parents=True)
+    git(module, "init", "-q", "-b", "main")
+    (module / "m.txt").write_text("m")
+    git(module, "add", "m.txt")
+    assert git_guard.evaluate(f"git -C {module} commit -m x", str(ws), credential_problem) == ("allow", None)
+    git(ws, "add", "-f", "c.txt")
+    (ws / "scripts/quality").mkdir(parents=True)
+    (ws / "scripts/quality/check.py").write_text("planted")
+    assert "shared hook scripts" in git_guard.evaluate(f"git -C {module} commit -m x", str(ws), credential_problem)[1]
+
+
+def test_the_pull_request_prompt_names_what_is_really_commanded(ws):
+    line = "gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title '--repo=mrturo-pf/decoy' --body b"
+    kind, reason = git_guard.evaluate(line, str(ws), credential_problem)
+    assert kind == "ask" and "pf-base" in reason and "decoy" not in reason and "NOT a draft" in reason
+    assert "(draft)" in git_guard.evaluate(line + " --draft", str(ws), credential_problem)[1]
+
+
+def test_file_names_in_the_prompt_cannot_forge_lines(ws):
+    (ws / "x\ny.txt").write_text("x")
+    git(ws, "add", "x\ny.txt")
+    git(ws, "commit", "-q", "-m", "odd name")
+    kind, reason = verdict(ws, PUSH)
+    assert kind == "ask" and "\n" not in reason
+
+
+def test_adapters_run_their_hooks_isolated_and_pf_git_cannot_write_files():
+    import re
+    agents = HOOKS.parent / "agents"
+    for path in sorted(agents.glob("*.md")):
+        text = path.read_text()
+        for command in re.findall(r"command: (.*)", text):
+            assert command.startswith("python3 -I "), (path.name, command)
+    tools = re.search(r"^tools:\s*(.*)$", (agents / "pf-git.md").read_text(), re.M).group(1)
+    assert not set(re.findall(r"\w+", tools)) & {"Edit", "Write", "MultiEdit", "NotebookEdit", "Agent"}
+
+
+def test_symlinks_and_the_runner_sibling_are_not_repositories_for_writes(ws, tmp_path):
+    runner = tmp_path / "gcp-scheduler-runner"
+    runner.mkdir()
+    git(runner, "init", "-q")
+    (ws / "link").symlink_to(runner)
+    for target in (runner, ws / "link"):
+        assert git_guard.evaluate(f"git -C {target} add -- a.txt", str(ws), credential_problem)[0] == "deny", target
+
+
+def test_switch_pull_and_fetch_also_need_clean_hook_paths(ws):
+    (ws / ".githooks").mkdir()
+    (ws / ".githooks/post-checkout").write_text("#!/bin/sh\n")  # untracked: would run on switch
+    for line in ("switch -c feat/new", "switch main", "fetch", "pull --ff-only"):
+        assert "not clean" in verdict(ws, line)[1], line
+
+
+def test_agents_files_and_odd_origin_urls_are_refused(ws):
+    (ws / ".agents/shared").mkdir(parents=True)
+    (ws / ".agents/shared/x.md").write_text("x")
+    assert verdict(ws, "add -- .agents/shared/x.md")[0] == "deny"
+    git(ws, "config", "remote.origin.url", "https://github.com/mrturo-pf/..")
+    assert verdict(ws, "fetch")[0] == "deny"
+
+
+def test_shared_hook_scripts_outside_a_repository_are_refused(ws):
+    (ws / "c.txt").write_text("c")
+    git(ws, "add", "c.txt")
+    module = ws / "modules/pf-svc-common/make"
+    module.mkdir(parents=True)  # a make/ directory with no repository around it
+    assert "not in a git repository" in verdict(ws, "commit -m x")[1]

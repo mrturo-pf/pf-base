@@ -315,7 +315,7 @@ runs or runs from another branch or workflow. Verify each cancellation before pu
 then monitor the new run by its exact SHA or run ID (for example with `gh run watch`).
 Manual deployment approval always requires explicit user authorization.
 
-`pf-coder` may run only the explicitly approved pull-request operation, in the
+`pf-git` (not `pf-coder`) may run only the explicitly approved pull-request operation, in the
 runtime's allowlisted form, on an explicit user command; every other GitHub operation,
 including the pre-push workflow-run check, stays with the user. Details: the canonical
 `.agents/roles/pf-orchestrator.md` role and the active runtime adapter's permission guard.

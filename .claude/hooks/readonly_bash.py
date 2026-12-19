@@ -74,7 +74,7 @@ UNIQ_ARG_OPTIONS = {"-f", "-s", "-w"}
 # Agents this hook guards.
 READ_ONLY_AGENTS = {
     "pf-orchestrator", "pf-reader", "pf-thinker", "pf-reviewer", "pf-tech-lead",
-    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer", "pf-cloud-reader",
+    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer", "pf-cloud-reader", "pf-git",
 }
 # Agents that carry their own Bash hook (coder_guard, tester_bash). Only these pass here:
 # every other agent type, built-in or unknown, gets the full check (fail closed).
@@ -83,6 +83,10 @@ OWN_HOOK_AGENTS = {"pf-coder", "pf-tester"}
 CLOUD_READER = "pf-cloud-reader"
 WRAPPER = ".claude/hooks/pf_cloud_read.py"
 WRAPPER_LINE = re.compile(r"^python3 -I (\S+)((?: [A-Za-z0-9_.=-]+)*)$")
+
+# The agent that publishes (IMP-054). Its git and gh write forms are decided by git_guard.py, imported
+# lazily so that a broken guard blocks this agent only; any other line gets the read-only rules.
+PF_GIT = "pf-git"
 
 SEPARATOR_TOKENS = {"|", "&&", "||", ";"}
 # Harmless stderr redirections, removed before tokenizing.
@@ -125,6 +129,18 @@ def expansion_problem(command: str) -> str | None:
 def block(reason: str) -> int:
     print(f"read-only agent: {reason}", file=sys.stderr)
     return 2
+
+
+def ask(reason: str) -> int:
+    """Exit 0 with a PreToolUse `ask` decision: Claude Code prompts the user. Never an `allow` decision."""
+    print(json.dumps({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": reason,
+        }
+    }))
+    return 0
 
 
 def short_cluster_has(word: str, letters: str) -> bool:
@@ -307,7 +323,8 @@ def wrapper_line_ok(command: str) -> bool:
     return bool(match and root and match.group(1) == os.path.join(os.path.realpath(root), WRAPPER))
 
 
-def check(command: str) -> str | None:
+def screen(command: str) -> str | None:
+    """The first-stage screens: text the shell would expand or split after the hook has read it."""
     problem = expansion_problem(command)
     if problem:
         return problem
@@ -315,8 +332,16 @@ def check(command: str) -> str | None:
         return "multi-line commands are not allowed"
     if "`" in command or "$(" in command or "<(" in command or ">(" in command:
         return "command substitution is not allowed"
+    return None
+
+
+def check(command: str) -> str | None:
+    problem = screen(command)
+    if problem:
+        return problem
     command = ALLOWED_REDIRECTIONS.sub(" ", command)
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.commenters = ""  # a `#` inside a word is literal for the shell; shlex would drop the rest of the line
     lexer.whitespace_split = True
     try:
         tokens = list(lexer)
@@ -358,6 +383,20 @@ def main() -> int:
         return block("unexpected hook input; blocking")
     if agent_type == CLOUD_READER and wrapper_line_ok(command):
         return 0
+    if agent_type == PF_GIT:
+        problem = screen(command)
+        if problem:
+            return block(problem)
+        sys.path.append(os.path.dirname(os.path.realpath(__file__)))  # after the standard library, never before
+        import git_guard  # lazy: an error here is turned into a block by guarded_main
+
+        verdict, reason = git_guard.evaluate(command, os.environ.get("CLAUDE_PROJECT_DIR", ""), credential_problem)
+        if verdict == "deny":
+            return block(reason or "git write not allowed")
+        if verdict == "ask":
+            return ask(reason or "confirm")
+        if verdict == "allow":
+            return 0
     problem = check(command)
     return block(problem) if problem else 0
 

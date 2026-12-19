@@ -55,10 +55,10 @@ inline when the request matches:
 
 | Agent | Use when the request is to... | Access |
 | --- | --- | --- |
-| `pf-orchestrator` | run the main session: classify the request, set its level, and run the other agents in order, enforcing the rules in this file; drafts what the user records; never approves or edits; delegates git writes and `gh pr create` to `pf-coder` only on an explicit user command; its own `gh` stays blocked | read-only shell, `Agent` limited to the ten agents below | write code or files, record an approval |
+| `pf-orchestrator` | run the main session: classify the request, set its level, and run the other agents in order, enforcing the rules in this file; drafts what the user records; never approves or edits; delegates git writes and `gh pr create` to `pf-git` only on an explicit user command; its own `gh` stays blocked | read-only shell, `Agent` limited to the twelve agents below | write code or files, record an approval |
 | `pf-reader` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
 | `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, assess risks and trade-offs, or answer the design questions `pf-product-owner` and `pf-tech-lead` raise | read-only |
-| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/`, the `pf-improvements` documentation and its `records/`, and `.claude/` except the guard files; git writes and `gh pr create` only on an explicit user command; never any other `gh` command, cloud, applying migrations, or the guard files under `.claude/` (runtime-enforced) | read/write |
+| `pf-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/`, the `pf-improvements` documentation and its `records/`, and `.claude/` except the guard files; no git writes and no `gh`; never cloud, applying migrations, or the guard files under `.claude/` (runtime-enforced) | read/write |
 | `pf-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only and runs only read-only or documented test commands (runtime-enforced) | read/write (tests only) |
 | `pf-product-owner` | define every new improvement at intake with `pf-tech-lead`, approve or reject a Level M or L improvement at its product gates, and give a light product check to lower-level work; judges value, scope, priority, cost, and acceptance; never design, technical soundness, code, or the approval itself | read-only, no shell |
 | `pf-tech-lead` | define every new improvement at intake with `pf-product-owner`, approve or reject a Level M or L improvement at its technical gates, and give a light technical check to lower-level work; judges architecture, ownership, security, data, reliability, validation, rollout, and maintainability; never product value, code, or the approval itself | read-only |
@@ -66,6 +66,7 @@ inline when the request matches:
 | `pf-security-reviewer` | independently review a finished change for vulnerabilities, unsafe configuration, and risky dependencies, with evidence, whenever its files match `.agents/shared/security-triggers.md` (any level); never writes code or records an approval | read-only |
 | `pf-domain-reviewer` | independently check a finished change that touches a financial rule (calculation, rates, caps, rounding, rule data, reference data, importers, reports) against the financial rules registry, whenever its files match `.agents/shared/domain-triggers.md` (any level); no network, so it never certifies a rule against the regulation; advisory, never writes code or records an approval | read-only |
 | `pf-cloud-reader` | answer a GCP evidence question (Cloud Run, Cloud Scheduler, IAM policies, PF service logs) with sanitized metadata while the owner holds a valid token; reads only through its wrapper; never mutates, never reads secrets; Claude only | read-only (wrapper only, runtime-enforced) |
+| `pf-git` | publish a reviewed change on the user's explicit command: stage explicit paths, commit, create or switch a branch, push a feature branch, open a draft pull request (`gh pr create` only); never edits files, merges, force-pushes, touches `main`, or runs any other `gh` command; Claude only | Bash only (git and gh forms runtime-enforced) |
 | `pf-architect` | assess the coherence, ownership, scalability, cost, and roadmap alignment of the ecosystem at the intake of a qualifying Level L improvement or on demand; drafts ADRs; advisory, never approves, writes code, or decides value | read-only |
 
 Enforcement and setup:
@@ -191,20 +192,20 @@ the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-pro
   the definition of done. Subagents do not see the conversation.
 - Delegation does not relax any shared rule: agents must not commit, push, create
   branches, open pull requests, or create issues without an explicit user command.
-- When the user explicitly asks for a commit, push, branch, or other git write, delegate
-  it to `pf-coder`: quote the command in the brief, name the repository, branch, files,
-  and commit message, and verify with `git -C <repo> status` and `log` afterwards. Do not
-  refuse for lack of a git-write tool.
-- When the user explicitly asks for a pull request, delegate `gh pr create` to `pf-coder`
-  only: quote the user's command in the brief and name the repository, the head branch,
-  and base `main`; the brief defaults to `--draft` unless the user says otherwise (the active runtime guard
-  does not require it). Title and body are single-line text without `@`. `pf-tester`,
-  `pf-reader`, `pf-thinker`, and `pf-reviewer` stay without `gh`, and your own `gh` stays
-  blocked. After `pf-coder` reports the PR URL, verify it yourself (repository, head, base,
-  draft state) before telling the user it is done; do not rely on the report alone. Every
-  other `gh` command stays with the user, including checking workflow runs and merging.
-  The hook restricts the form but the user confirmation prompt is not verified as reliable,
-  so the quoted user command in the brief is the control.
+- When the user explicitly asks for a commit, push, branch, or pull request, delegate it
+  to `pf-git` after `pf-reviewer` (and the security or domain reviewer when their triggers
+  match) has returned on the diff: quote the user's command in the brief and name the
+  repository, the branch, the allowed files, and the commit message or the pull request's
+  head, base `main`, title and body (`--draft` unless the user says otherwise; title and
+  body are single-line text without `@`). `pf-coder` has no git writes and no `gh`, and
+  `pf-tester`, `pf-reader`, `pf-thinker`, and `pf-reviewer` stay without `gh`; your own
+  `gh` stays blocked.
+- After `pf-git` reports, verify with `git -C <repo> status`, `log` and `show --stat`
+  against the brief's files, and for a pull request the repository, head, base and draft
+  state, before telling the user it is done; do not rely on the report alone. Every other
+  `gh` command, the pre-push workflow-run check, and merging stay with the user. The
+  confirmation prompt for `push` and `gh pr create` is not verified as reliable, so the
+  quoted user command in the brief is the control.
 - Reminders: create one only when the user asks for it or approves a proposal, and save it
   only in Google Tasks, never in Todoist or another tool. If the runtime has no Google Tasks
   tool, do not use another service: give the user the exact task text and due date to add

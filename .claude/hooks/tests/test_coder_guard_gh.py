@@ -1,7 +1,6 @@
-"""The one gh form coder_guard.py allows: `gh pr create`, behind an `ask` decision.
+"""coder_guard.py allows no gh at all: `gh pr create` moved to pf-git (IMP-054), whose guard is git_guard.py.
 
-Allowed: exit 0 and a PreToolUse `ask` JSON on stdout. Everything else gh stays exit 2
-with an empty stdout.
+Every form here, including the former allowed `gh pr create`, stays exit 2 with an empty stdout.
 """
 import json
 import os
@@ -51,15 +50,9 @@ def run(command: str, workspace: Path) -> subprocess.CompletedProcess:
         BASE.replace("--body 'Adds x'", "--body 'see improvements/records/x'"),
     ],
 )
-def test_allowed_form_asks_the_user(command, workspace):
+def test_former_allowed_form_is_blocked(command, workspace):
     result = run(command, workspace)
-    assert result.returncode == 0, result.stderr
-    decision = json.loads(result.stdout)["hookSpecificOutput"]
-    assert decision["hookEventName"] == "PreToolUse"
-    assert decision["permissionDecision"] == "ask"
-    assert decision["permissionDecisionReason"] == (
-        "pf-coder wants to open a pull request; confirm the user commanded it"
-    )
+    assert result.returncode == 2 and result.stdout == "", result.stdout
 
 
 FLAGS = "--repo mrturo-pf/pf-base --head feat/x --base main --title t --body b"
