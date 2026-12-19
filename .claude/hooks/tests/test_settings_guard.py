@@ -160,3 +160,10 @@ def test_bash_hook_is_registered_session_wide():
     assert any(
         h["matcher"] == "Bash" and "readonly_bash.py" in x["command"] for h in hooks for x in h["hooks"]
     )
+
+
+def test_session_wide_hook_runs_isolated():
+    # `-I` keeps the script's folder off sys.path, so a file added next to the hook cannot shadow the standard library.
+    hooks = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
+    commands = [x["command"] for h in hooks for x in h["hooks"] if "readonly_bash.py" in x["command"]]
+    assert commands and all(c.startswith("python3 -I ") for c in commands)
