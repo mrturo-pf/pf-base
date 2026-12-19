@@ -167,3 +167,9 @@ def test_session_wide_hook_runs_isolated():
     hooks = json.loads(SETTINGS.read_text())["hooks"]["PreToolUse"]
     commands = [x["command"] for h in hooks for x in h["hooks"] if "readonly_bash.py" in x["command"]]
     assert commands and all(c.startswith("python3 -I ") for c in commands)
+
+
+def test_git_commit_and_push_ask_rules_stay():
+    # The main thread's only git control, and the rules that also cover `git -C <repo> commit|push` of pf-git (IMP-054).
+    ask = json.loads(SETTINGS.read_text())["permissions"]["ask"]
+    assert {"Bash(git commit:*)", "Bash(git push:*)", "Bash(git -C * commit:*)", "Bash(git -C * push:*)"} <= set(ask)

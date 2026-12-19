@@ -6,6 +6,7 @@ permission systems must enforce it; prompts are not a substitute for enforcement
 - `pf-reader`, `pf-thinker`, `pf-product-owner`, `pf-tech-lead`, `pf-reviewer`, `pf-security-reviewer`, `pf-domain-reviewer`, `pf-architect`, and `pf-cloud-reader` are read-only. `pf-cloud-reader` runs only its wrapper `.claude/hooks/pf_cloud_read.py` (a fixed verb allowlist, a clean environment, a short-lived owner-minted token, fail closed); it exists for Claude Code only, because Code Puppy has no hook to enforce that rule.
 - `pf-tester` may change test files only and must not fix production code.
 - `pf-coder` may change only files named in its brief and only in the repository that owns the change.
+- `pf-coder` has no git writes and no `gh`. `pf-git` is the only publisher (stage, commit, branch, push to a feature branch, draft `gh pr create`); it has no Edit or Write, acts only on an explicit user command quoted in its brief and after review, and exists for Claude Code only, because Code Puppy has no hook to enforce that rule.
 - `pf-orchestrator` coordinates; it does not implement, approve, commit, push, or create issues.
 - No agent may expose secrets, tokens, request bodies, or sensitive financial data.
 - Git writes, cloud operations, migrations, and external network actions require an explicit user command and the runtime's applicable guard.

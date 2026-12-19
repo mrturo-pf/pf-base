@@ -88,7 +88,17 @@ def test_edit_allows_relative_path_from_cwd(workspace):
         ".claude/hooks/readonly_bash.py",
         ".claude/hooks/hook_shell.py",
         ".claude/hooks/tester_bash.py",
+        ".claude/hooks/git_guard.py",
+        ".claude/hooks/tests/test_git_guard.py",
+        ".claude/hooks/tests/test_agents_hook_drift.py",
+        ".claude/hooks/tests/test_git_writes_blocked.py",
+        ".claude/agents/pf-git.md",
+        ".agents/roles/pf-git.md",
+        "scripts/sync-agents.py",
         ".claude/hooks/json.py",
+        ".claude/hooks/json/__init__.py",
+        ".claude/hooks/tests/test_hooks.py",
+        ".claude/hooks/tests/conftest.py",
         ".claude/hooks/shlex.py",
         ".claude/agents/pf-reader.md",
         ".claude/agents/pf-tester.md",
@@ -111,7 +121,6 @@ def test_edit_blocks_protected_paths(workspace, tool, relative):
 @pytest.mark.parametrize(
     "relative",
     [
-        ".claude/hooks/tests/test_hooks.py",
         ".claude/x",
         "improvements/records/IMP-1/plan.md",
         "improvements/records/IMP-2/brief.md",
@@ -201,18 +210,7 @@ DOCUMENTED_COMMANDS = [
     "git status --short",
     "git diff --stat",
     "git log --oneline -5",
-    "git add -A",
     "git -C ../pf-db status",
-    "git checkout -- src/app.py",
-    "git commit -m 'feat: x' -m 'Co-Authored-By: A <a@b.c>'",
-    "git -C modules/pf-svc-income commit -am x",
-    "git push -u origin feat/x",
-    "git checkout -b feat/x",
-    "git switch -c feat/x",
-    "git branch -D old",
-    "git stash",
-    "git pull --rebase",
-    "git restore src/app.py",
     "cd ../pf-db && make check",
     "ls x 2>/dev/null; ls y",
     "uv run pytest -q > /dev/null 2>&1",
@@ -391,7 +389,6 @@ def test_bash_allows_cwd_in_claude_and_records_but_not_their_guard_files(workspa
     "cp x improvements/records/IMP-1/plan.md",
     "cp x improvements/./records/IMP-1/plan.md",
     "ls improvements/records",
-    "git add .claude",
     "git -C .claude status",
     "cat .claude/agents/pf-coder.md",
     "mv a ../../.claude/x",
@@ -569,13 +566,6 @@ CONTRACT_BASH_BLOCKED = [
     ("echo x > a.py", "modules/pf-svc-income/tests/acceptance"),
     ("touch src/link_to_contract/a.py", None),
     ("cd tests/unit && touch ../contract/a.py", None),
-    ("git checkout -- tests/contract/a.py", None),
-    ("git restore tests/contract/a.py", None),
-    ("git rm tests/contract/a.py", None),
-    ("git mv tests/contract/a.py tests/x.py", None),
-    ("git -C modules/pf-svc-income rm tests/contract/a.py", "."),
-    ("git -C modules/pf-svc-income restore tests/acceptance/a.py", "."),
-    ("git -C modules/pf-svc-income mv tests/contract/a.py tests/x.py", "."),
 ]
 
 CONTRACT_BASH_ALLOWED = [
@@ -588,7 +578,6 @@ CONTRACT_BASH_ALLOWED = [
     ("uv run pytest -q", "modules/pf-svc-income/tests/contract"),
     ("cd tests/contract", None),
     ("cd tests/contract && uv run pytest -q", None),
-    ("git add tests/contract/a.py", None),
     ("git diff -- tests/contract", None),
     ("git log --oneline -- tests/contract", None),
     ("git -C modules/pf-svc-income log --oneline -- tests/contract", "."),
@@ -599,21 +588,8 @@ CONTRACT_BASH_ALLOWED = [
     ("rm tests/test_old.py", None),
     ("cp src/a.py src/b.py", None),
     ("sed -i s/a/b/ src/a.py", None),
-    ("git checkout -- tests/test_a.py", None),
-    ("git -C modules/pf-svc-income rm tests/test_unit.py", "."),
-    ("git -C modules/pf-svc-income restore tests/unit/test_a.py", "."),
     ("git -C ../pf-db status", None),
 ]
-
-# Pathspec magic and files of pathspecs cannot be resolved by the hook, so they fail closed.
-GIT_PATHSPEC_BLOCKED = [
-    "git restore ':/modules/pf-svc-income/tests/contract/a.py'",
-    "git rm ':(top)modules/pf-svc-income/tests/contract/a.py'",
-    "git checkout -- ':!src'",
-    "git rm --pathspec-from-file=list.txt",
-    "git restore --pathspec-from-file list.txt",
-]
-
 
 def _cwd(root, relative):
     return None if relative is None else root / relative
@@ -631,11 +607,6 @@ def test_bash_keeps_reading_and_running_contract_tests(contract_workspace, comma
     assert code == 0, stderr
 
 
-@pytest.mark.parametrize("command", GIT_PATHSPEC_BLOCKED)
-def test_git_pathspec_magic_on_writing_subcommands_fails_closed(contract_workspace, command):
-    code, stderr = run_guard_stderr(command, contract_workspace)
-    assert code == 2 and "pathspec" in stderr.lower(), stderr
-
 
 def test_bash_glob_credential_message_is_the_shared_wording(workspace):
     result = subprocess.run(
@@ -647,3 +618,26 @@ def test_bash_glob_credential_message_is_the_shared_wording(workspace):
         env={"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(workspace)},
     )
     assert result.returncode == 2 and "may match a credential file" in result.stderr
+
+
+# Every git write moved to pf-git (IMP-054): pf-coder keeps the read-only subcommands only.
+GIT_WRITES_BLOCKED = [
+    "git add src/app.py", "git add -A", "git rm src/a.py", "git mv a b", "git restore src/a.py",
+    "git checkout -- src/app.py", "git checkout -b feat/x", "git commit -m x", "git commit -m x -m y",
+    "git push origin feat/x", "git push -u origin feat/x", "git switch -c feat/x", "git branch feat/x",
+    "git merge feat/x", "git rebase main", "git tag v1", "git stash", "git fetch", "git pull --ff-only",
+    "git reset --hard", "git cherry-pick abc", "git revert abc", "git config user.name x",
+    "git -C modules/pf-svc-income commit -m x", "git --no-pager push origin feat/x",
+]
+
+
+@pytest.mark.parametrize("command", GIT_WRITES_BLOCKED)
+def test_git_writes_belong_to_pf_git(workspace, command):
+    code, stderr = run_guard_stderr(command, workspace, None)
+    assert code == 2 and "git subcommand not allowed" in stderr, stderr
+
+
+@pytest.mark.parametrize("command", ["gh pr create --repo mrturo-pf/pf-base --head feat/x --base main --title t --body b", "gh --version"])
+def test_gh_is_blocked_for_pf_coder(workspace, command):
+    code, stderr = run_guard_stderr(command, workspace, None)
+    assert code == 2 and "gh is not allowed" in stderr, stderr

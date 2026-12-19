@@ -26,6 +26,19 @@ DANGEROUS_ENV = re.compile(
 DATABASE_URL_ENV = re.compile(r"^([A-Z0-9_]*DATABASE_URL)=(.*)$")
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 
+# The guard, the helpers it imports, its tests, the settings that register it, and the adapters whose
+# frontmatter attaches it: editing any of them would let an agent lift its own limits. The whole `hooks/` and
+# `agents/` trees count, packages and tests included: python puts the script's folder first on sys.path, so a
+# new `hooks/json.py` or `hooks/json/__init__.py` would replace the standard library module for the next hook. Defined here so that
+# `coder_guard.py` and `git_guard.py` read one definition and cannot drift apart.
+GUARD_FILES = re.compile(
+    r"^(?:\.claude/(?:settings[^/]*\.json|agents/.+|hooks/.+)"
+    r"|\.agents/roles/pf-git\.md|scripts/sync-agents\.py)\Z",
+    re.S,
+)
+# Directories that contain those files: a file-writing command on one could delete or replace them.
+GUARD_DIRS = {".claude", ".claude/agents", ".claude/hooks", ".claude/hooks/tests", ".agents/roles", "scripts"}
+
 # Values that do not name a command: the options a wrapper skips before its command.
 WRAPPER_VALUE_OPTIONS = {
     "env": {"-u", "-C", "--unset", "--chdir"},
@@ -102,6 +115,7 @@ def split_segments(command: str, allow_redirects: bool) -> tuple[list[Segment], 
         return [], problem
     command = HARMLESS_REDIRECTIONS.sub(" ", command)
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.commenters = ""  # a `#` inside a word is literal for the shell; shlex would drop the rest of the line
     lexer.whitespace_split = True
     try:
         tokens = list(lexer)

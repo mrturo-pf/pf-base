@@ -1,0 +1,364 @@
+"""Exact-shape allowlist for the git and gh write forms of the `pf-git` agent (IMP-054).
+
+`readonly_bash.main()` imports this module lazily, only for `agent_type == "pf-git"`, after its
+first-stage screens (expansion, multi-line input, command substitution). `evaluate` answers:
+
+  "pass"  not a write attempt: the normal read-only rules decide (git reads stay allowed there)
+  "allow" a write form that matches its shape and passed the mechanical checks (exit 0)
+  "ask"   `push` and `gh pr create`: the user is always prompted
+  "deny"  a write attempt that does not match, with the reason
+
+It never answers an explicit permission "allow": exiting 0 leaves the settings `ask` rules in force.
+A git or gh write must be the whole command line. Every git write takes one absolute `-C <repository
+top level inside the workspace>` first. The hook itself reads the staged set (commit) and the outgoing
+diff (push), and refuses guard files, credential names, workflows, git hooks, build and hook config.
+It is a guard against accidents and prompt injection in a subagent, not a sandbox: same OS user, the
+plain main thread is outside it, and inherited environment variables are accepted (owner, 2026-12-19).
+"""
+from __future__ import annotations
+
+import os
+import posixpath
+import re
+import shlex
+import subprocess
+from typing import Callable
+
+from hook_shell import GUARD_FILES
+
+PASS = ("pass", None)
+ALLOW = ("allow", None)
+SEPARATOR_TOKENS = {"|", "&&", "||", ";"}
+WRITE_SUBCOMMANDS = {"add", "commit", "switch", "fetch", "pull", "push"}
+# One shared pattern for `push`, `switch -c` and `gh pr create --head`: a prefix from the set, plain names.
+BRANCH = re.compile(r"(?:feat|fix|docs|chore)/[a-z0-9][a-z0-9._-]*(?:/[a-z0-9][a-z0-9._-]*)*")
+PUSH_REF = re.compile(r"refs/heads/(?P<b>[^:]+):refs/heads/(?P=b)")
+ORIGIN_URL = re.compile(r"(?:https://github\.com/|git@github\.com:)mrturo-pf/[A-Za-z0-9][A-Za-z0-9._-]*")
+GH_UNSET_ALLOWED = {
+    "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
+    "http_proxy", "https_proxy", "all_proxy", "no_proxy", "SSL_CERT_FILE", "_SSL_CERT_FILE",
+}
+GH_REQUIRED_FLAGS = ("--repo", "--head", "--base", "--title", "--body")
+GH_REPO = re.compile(r"mrturo-pf/[A-Za-z0-9][A-Za-z0-9._-]*")
+HOOK_PATHS = (".githooks", "scripts/quality", "Makefile", ".pre-commit-config.yaml")
+LISTED_FILES = 25
+
+CredentialCheck = Callable[[str, list[str]], "str | None"]
+
+
+def deny(reason: str) -> tuple[str, str]:
+    return ("deny", reason)
+
+
+def branch_ok(name: str) -> bool:
+    return (
+        bool(BRANCH.fullmatch(name)) and len(name) <= 100 and ".." not in name and not name.endswith((".lock", "."))
+    )
+
+
+def tokenize(command: str) -> list[str] | None:
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.commenters = ""  # a `#` inside a word is literal for the shell; shlex would drop the rest of the line
+    lexer.whitespace_split = True
+    try:
+        return list(lexer)
+    except ValueError:
+        return None
+
+
+def git_subcommand(words: list[str]) -> str:
+    index = 0
+    while index < len(words) and words[index].startswith("-"):
+        index += 2 if words[index] in ("-C", "-c") else 1
+    return words[index] if index < len(words) else ""
+
+
+def is_attempt(words: list[str]) -> bool:
+    if not words:
+        return False
+    if words[0] == "git":
+        return git_subcommand(words[1:]) in WRITE_SUBCOMMANDS
+    return words[0] == "gh" and words[1:3] == ["pr", "create"]
+
+
+def run_git(repo: str, *args: str) -> tuple[int, str]:
+    """Run git read-only for the checks, with no inherited GIT_* variables and no fsmonitor program."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"  # refs/replace cannot hide a commit from the outgoing check
+    try:
+        done = subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", "-C", repo, *args],
+            capture_output=True, text=True, timeout=20, env=env, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+    return done.returncode, done.stdout
+
+
+def protected_problem(name: str, repo: str, root: str, credential_problem: CredentialCheck) -> str | None:
+    """Reason a repository-relative path may not be staged or pushed by pf-git, or None."""
+    low = posixpath.normpath(name).casefold()
+    parts = low.split("/")
+    workspace_relative = os.path.relpath(os.path.join(repo, low), os.path.realpath(root)).replace("\\", "/")
+    if GUARD_FILES.match(workspace_relative):
+        return "a guard file"
+    if parts[0] in (".claude", ".agents", ".githooks", ".github") or low.startswith("scripts/quality/"):
+        return "a guard, hook or workflow path"
+    if parts[-1] in (".gitmodules", "makefile", ".pre-commit-config.yaml", ".gitattributes") or parts[-1].endswith(".mk"):
+        return "a build, hook or submodule configuration file"
+    # the credential check only reads word-shaped parts, so also test each piece of a name with spaces
+    pieces = [piece for piece in re.split(r"[\s/]+", name) if piece]
+    if credential_problem("git", [name]) or any(credential_problem("git", [piece]) for piece in pieces):
+        return "a credential-looking name"
+    return None
+
+
+def names_problem(names: list[str], repo: str, root: str, credential_problem: CredentialCheck) -> str | None:
+    for name in names:
+        problem = protected_problem(name, repo, root, credential_problem)
+        if problem:
+            return f"{name} is {problem}; the owner publishes changes to it"
+    return None
+
+
+def hooks_problem(repo: str, root: str) -> str | None:
+    """What git runs at commit, push, switch, pull and fetch, as far as `git status` can show it: committed and clean,
+    here and where it is shared. Ignored code (.venv, tool configuration the hooks read) is an accepted residual."""
+    code, out = run_git(repo, "config", "--get", "core.hooksPath")
+    if code not in (0, 1) or out.strip() not in ("", ".githooks"):
+        return "core.hooksPath must be unset or .githooks; the owner decides"
+    code, out = run_git(repo, "status", "--porcelain", "-z", "-uall", "--", *HOOK_PATHS)
+    if code or out.strip("\0"):
+        return "hook-reachable paths (.githooks, scripts/quality, Makefile) are not clean; the owner decides"
+    # The module hooks run ../../scripts/quality (workspace repository) and include ../pf-svc-common/make/*.mk.
+    for shared, paths in ((root, ("scripts/quality",)), (os.path.join(root, "modules", "pf-svc-common"), ("make",))):
+        if os.path.isdir(os.path.join(shared, paths[0])) and not os.path.exists(os.path.join(shared, ".git")):
+            return f"shared hook scripts ({paths[0]}) are not in a git repository; the owner decides"
+        if os.path.exists(os.path.join(shared, ".git")):
+            code, out = run_git(os.path.realpath(shared), "status", "--porcelain", "-z", "-uall", "--", *paths)
+            if code or out.strip("\0"):
+                return f"shared hook scripts ({', '.join(paths)}) are not clean; the owner decides"
+    code, out = run_git(repo, "rev-parse", "--git-path", "hooks")
+    hooks = out.strip()
+    if code or not hooks:
+        return "cannot locate the git hooks directory"
+    hooks = hooks if os.path.isabs(hooks) else os.path.join(repo, hooks)
+    if os.path.isdir(hooks) and any(not name.endswith(".sample") for name in os.listdir(hooks)):
+        return ".git/hooks holds a hook; the owner decides"
+    return None
+
+
+def remote_problem(repo: str) -> str | None:
+    code, out = run_git(repo, "remote")
+    if code or out.split() != ["origin"]:
+        return "the repository must have exactly one remote, origin"
+    code, out = run_git(repo, "config", "--get-all", "remote.origin.url")
+    urls = [line for line in out.splitlines() if line]
+    if code or len(urls) != 1 or not ORIGIN_URL.fullmatch(urls[0].removesuffix(".git")):
+        return "remote origin must be one github.com/mrturo-pf repository"
+    for query in (("--get-all", "remote.origin.pushurl"), ("--get-all", "remote.origin.push"),
+                  ("--get-regexp", r"^url\..*\.(insteadof|pushinsteadof)$")):
+        code, out = run_git(repo, "config", *query)
+        if code not in (0, 1) or out.strip():
+            return "push mappings (pushurl, push, insteadOf) are configured; the owner decides"
+    return None
+
+
+def split_repo(rest: list[str], root: str) -> tuple[str, str, list[str]] | str:
+    if len(rest) < 3 or rest[0] != "-C" or not os.path.isabs(rest[1]):
+        return "git writes need `-C <absolute repository path>` right after git"
+    real, real_root = os.path.realpath(rest[1]), os.path.realpath(root)
+    if not (real == real_root or real.startswith(real_root + os.sep)):
+        return "git -C must name a repository inside the workspace"
+    if not os.path.exists(os.path.join(real, ".git")):
+        return "git -C must name the top level of a repository"
+    return real, rest[2], rest[3:]
+
+
+def check_add(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
+    if len(args) < 2 or args[0] != "--":
+        return deny("add takes `--` and then explicit file paths")
+    names = args[1:]
+    for name in names:
+        if not name or name.startswith((":", "-", "~", "/")) or set("*?[") & set(name) or ".." in name.split("/"):
+            return deny(f"add path not allowed: {name}")
+        full = os.path.join(repo, name)
+        if os.path.isdir(full):
+            return deny(f"add names files, not a directory: {name}")
+        if not os.path.realpath(full).startswith(repo + os.sep):
+            return deny(f"add path leaves the repository: {name}")
+    problem = names_problem(names, repo, root, cp)
+    return deny(problem) if problem else ALLOW
+
+
+def check_commit(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
+    if not args or len(args) % 2 or any(args[i] != "-m" for i in range(0, len(args), 2)):
+        return deny("commit takes only `-m <single-line message>` pairs")
+    for message in args[1::2]:
+        if not message.strip() or "\n" in message or "\r" in message:
+            return deny("each commit message must be a non-empty single line")
+    problem = hooks_problem(repo, root)
+    if problem:
+        return deny(problem)
+    code, out = run_git(repo, "diff", "--cached", "--name-only", "-z", "--no-ext-diff", "--no-renames")
+    names = [name for name in out.split("\0") if name]
+    if code:
+        return deny("cannot read the staged set")
+    if not names:
+        return deny("nothing is staged")
+    problem = names_problem(names, repo, root, cp)
+    return deny(problem) if problem else ALLOW
+
+
+def printable(text: str) -> str:
+    """A name in a prompt: control characters and line breaks cannot forge a line."""
+    return "".join(char if char.isprintable() else "?" for char in text)
+
+
+def check_push(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
+    if args[:1] == ["-u"]:
+        args = args[1:]
+    match = PUSH_REF.fullmatch(args[1]) if len(args) == 2 and args[0] == "origin" else None
+    if not match or not branch_ok(match.group("b")):
+        return deny("push takes `[-u] origin refs/heads/<b>:refs/heads/<b>`, <b> = feat/, fix/, docs/ or chore/ plus a plain name")
+    branch = match.group("b")
+    problem = remote_problem(repo) or hooks_problem(repo, root)
+    if problem:
+        return deny(problem)
+    outgoing = f"refs/remotes/origin/main..refs/heads/{branch}"
+    # Every path of every outgoing commit, not the net diff: a file added and deleted later is still published.
+    code, out = run_git(repo, "log", "--no-renames", "--no-show-signature", "--name-only", "-m", "--format=", "-z", outgoing, "--")
+    if code:
+        return deny("cannot compute the outgoing commits (do origin/main and the branch exist? fetch first)")
+    names = sorted({name for name in out.split("\0") if name.strip("\n")})
+    problem = names_problem([name.strip("\n") for name in names], repo, root, cp)
+    if problem:
+        return deny(problem)
+    _, count = run_git(repo, "rev-list", "--count", outgoing, "--")
+    shown = [printable(name.strip("\n")) for name in names[:LISTED_FILES]]
+    listed = ", ".join(shown) + (" ..." if len(names) > LISTED_FILES else "")
+    return ("ask", f"pf-git wants to push {branch} ({count.strip() or '?'} commits, {len(names)} files: {listed}); confirm the user commanded it")
+
+
+def check_git(words: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
+    if not root:
+        return deny("CLAUDE_PROJECT_DIR is not set; blocking")
+    parsed = split_repo(words[1:], root)
+    if isinstance(parsed, str):
+        return deny(parsed)
+    repo, subcommand, args = parsed
+    if subcommand == "add":
+        return check_add(repo, args, root, cp)
+    if subcommand == "commit":
+        return check_commit(repo, args, root, cp)
+    if subcommand == "push":
+        return check_push(repo, args, root, cp)
+    if subcommand in ("fetch", "pull", "switch"):  # post-checkout, post-merge and reference-transaction hooks fire
+        problem = (remote_problem(repo) if subcommand != "switch" else None) or hooks_problem(repo, root)
+        if problem:
+            return deny(problem)
+    if subcommand == "fetch":
+        return ALLOW if args in ([], ["origin"]) else deny("fetch takes no arguments or `origin`")
+    if subcommand == "switch":
+        if (len(args) == 2 and args[0] == "-c" and branch_ok(args[1])) or (
+            len(args) == 1 and (args[0] == "main" or branch_ok(args[0]))
+        ):
+            return ALLOW
+        return deny("switch takes `-c <branch>` or an existing `<branch>` or `main`, branch = feat/, fix/, docs/ or chore/ plus a plain name")
+    if subcommand == "pull":
+        if args not in (["--ff-only"], ["--ff-only", "origin", "main"]):
+            return deny("pull takes only `--ff-only` or `--ff-only origin main`")
+        code, out = run_git(repo, "status", "--porcelain", "-z", "-uno")
+        if code or out.strip("\0"):
+            return deny("pull needs a clean tree (no tracked changes)")
+        return ALLOW
+    return deny(f"git subcommand not allowed for writes: {subcommand}")
+
+
+def gh_flag_problem(args: list[str]) -> tuple[str | None, dict[str, str]]:
+    seen: dict[str, str] = {}
+    index = 0
+    while index < len(args):
+        word = args[index]
+        index += 1
+        if not word.startswith("--") or word == "--":
+            return (f"gh pr create accepts only long flags, not: {word}", seen)
+        name, has_value, value = word.partition("=")
+        if name in seen:
+            return (f"gh pr create flag repeated: {name}", seen)
+        if name == "--draft":
+            if has_value:
+                return ("gh pr create --draft takes no value", seen)
+            seen[name] = ""
+            continue
+        if name not in GH_REQUIRED_FLAGS:
+            return (f"gh pr create flag not allowed: {name}", seen)
+        if not has_value:
+            if index >= len(args):
+                return (f"gh pr create flag without a value: {name}", seen)
+            value = args[index]  # a value may start with `--`: it is the literal value
+            index += 1
+        seen[name] = value
+    missing = [flag for flag in GH_REQUIRED_FLAGS if flag not in seen]
+    if missing:
+        return (f"gh pr create requires {', '.join(missing)}", seen)
+    if not GH_REPO.fullmatch(seen["--repo"]):
+        return ("gh pr create --repo must be mrturo-pf/<repository>", seen)
+    if not branch_ok(seen["--head"]):
+        return ("gh pr create --head must match the branch pattern (feat/, fix/, docs/ or chore/ plus a plain name), never main", seen)
+    if seen["--base"] != "main":
+        return ("gh pr create --base must be main", seen)
+    for flag in ("--title", "--body"):
+        text = seen[flag]
+        if not text.strip() or "\n" in text or "\r" in text:
+            return (f"gh pr create {flag} must be a non-empty single line", seen)
+        if "@" in text:
+            return (f"gh pr create {flag} may not contain @ (it notifies a real person)", seen)
+    return None, seen
+
+
+def check_gh(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+    if len(segments) == 2:
+        first = segments[0]
+        if separators != ["&&"] or first[0] != "unset" or len(first) < 2 or not set(first[1:]) <= GH_UNSET_ALLOWED:
+            return deny("only `unset` of the proxy and CA variables may precede gh pr create")
+    elif separators:
+        return deny("gh pr create must be the whole command")
+    words = segments[-1]
+    problem, seen = gh_flag_problem(words[3:])
+    if problem:
+        return deny(problem)
+    draft = "draft" if "--draft" in seen else "NOT a draft"
+    return ("ask", f"pf-git wants to open a pull request ({draft}) in {seen['--repo']}: head {seen['--head']}, base main; confirm the user commanded it")
+
+
+def evaluate(command: str, root: str, credential_problem: CredentialCheck) -> tuple[str, str | None]:
+    tokens = tokenize(command)
+    if tokens is None:
+        return PASS
+    segments: list[list[str]] = []
+    separators: list[str] = []
+    current: list[str] = []
+    operators: list[str] = []
+    for token in tokens:
+        if token in SEPARATOR_TOKENS:
+            if current:
+                segments.append(current)
+            current = []
+            separators.append(token)
+        elif token and all(char in "();<>|&" for char in token):
+            operators.append(token)
+        else:
+            current.append(token)
+    if current:
+        segments.append(current)
+    if not any(is_attempt(words) for words in segments):
+        return PASS
+    if operators:
+        return deny("a git or gh write may not use redirections or other shell operators")
+    if segments[-1][:3] == ["gh", "pr", "create"]:
+        return check_gh(segments, separators)
+    if len(segments) != 1 or separators:
+        return deny("a git write must be the whole command line")
+    return check_git(segments[0], root, credential_problem)

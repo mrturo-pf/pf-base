@@ -9,7 +9,7 @@ hooks:
     - matcher: "Bash"
       hooks:
         - type: command
-          command: python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/readonly_bash.py"
+          command: python3 -I "${CLAUDE_PROJECT_DIR}/.claude/hooks/readonly_bash.py"
 ---
 
 Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by the

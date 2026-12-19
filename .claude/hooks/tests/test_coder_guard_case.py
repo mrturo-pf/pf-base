@@ -64,7 +64,6 @@ def test_capitalized_blocked_command_is_rejected(command, workspace):
     [
         "git status",
         "git log --oneline -5",
-        "git push origin feat/Case-Branch",
         "git diff -- src/Models.py",
         "env FOO=bar ls",
         "make test",
@@ -77,7 +76,7 @@ def test_lowercase_allowed_commands_still_pass(command, workspace):
 
 def test_arguments_keep_their_case(workspace):
     # A capitalized branch or path is neither altered nor rejected for its case.
-    assert bash("git switch Feat/Upper-Case", workspace) == 0
-    assert bash("git add src/Upper/File.PY", workspace) == 0
+    assert bash("git log --oneline -- src/Upper/File.PY", workspace) == 0
+    assert bash("git show Feat/Upper-Case:src/Upper/File.PY", workspace) == 0
     # The guard-file check stays case-insensitive on its own.
     assert bash("sed -i s/a/b/ ../../.CLAUDE/SETTINGS.json", workspace) == 2
