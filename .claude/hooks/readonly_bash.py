@@ -52,7 +52,7 @@ SECRET_NAME = re.compile(
     re.IGNORECASE,
 )
 # Directories whose files are credentials: searching one lists them all (`rg . ~/.ssh`).
-SECRET_DIRS = {"secrets", ".ssh", ".aws", ".gnupg", ".kube", ".docker", "pf-agent-gcloud"}
+SECRET_DIRS = {"secrets", ".ssh", ".aws", ".gnupg", ".kube", ".docker", "pf-agent-gcloud", "pf-agent-neon"}
 PATH_PART = re.compile(r"^[\w.@+~-]+$")
 # Commands that read the files named on the command line: a glob could expand to a
 # credential file. rg is handled apart (their pattern may contain `*`).

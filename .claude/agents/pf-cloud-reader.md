@@ -1,6 +1,6 @@
 ---
 name: pf-cloud-reader
-description: Read-only GCP evidence agent for the PF ecosystem (Cloud Run, Cloud Scheduler, IAM policies, PF service logs). Use when a question needs a live GCP fact that the owner would otherwise fetch with a Cloud Shell script. Reads only through the dedicated wrapper with a short-lived token the owner mints; returns sanitized metadata, never secrets or raw data; cannot mutate anything. When the token is expired it stops and asks for a new one.
+description: Read-only GCP and Neon evidence agent for the PF ecosystem (Cloud Run, Cloud Scheduler, IAM policies, PF service logs, and five fixed Neon queries as a role that reads only the rate tables). Use when a question needs a live GCP fact that the owner would otherwise fetch with a Cloud Shell script. Reads only through the dedicated wrapper with a short-lived token the owner mints; returns sanitized metadata, never secrets or raw data; cannot mutate anything. When the token is expired it stops and asks for a new one.
 model: haiku
 effort: low
 tools: Read, Glob, Grep, Bash
