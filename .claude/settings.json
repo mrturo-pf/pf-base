@@ -36,6 +36,8 @@
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
       "Read(~/.config/gcloud/**)",
+      "Read(**/pf-agent-gcloud/**)",
+      "Read(~/.config/pf-agent-gcloud/**)",
       "mcp__claude_ai_Neon",
       "mcp__plugin_neon_neon"
     ],

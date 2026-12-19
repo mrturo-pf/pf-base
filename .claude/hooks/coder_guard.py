@@ -95,9 +95,9 @@ PROTECTED: tuple[str, ...] = ()
 # The guard, the helpers it imports, its tests, the settings that register it, and the adapter whose
 # frontmatter attaches it: editing any of them would let the agent lift its own limits.
 GUARD_FILES = re.compile(
-    r"^\.claude/(?:settings[^/]*\.json|agents/pf-coder\.md"
-    r"|hooks/(?:coder_guard|readonly_bash|hook_shell)\.py"
-    r"|hooks/tests/test_(?:coder_guard|hook_shell)[^/]*\.py)$"
+    r"^\.claude/(?:settings[^/]*\.json|agents/pf-(?:coder|cloud-reader)\.md"
+    r"|hooks/(?:coder_guard|readonly_bash|hook_shell|pf_cloud_read)\.py"
+    r"|hooks/tests/test_(?:coder_guard|hook_shell|pf_cloud_read)[^/]*\.py)$"
 )
 # Directories that contain those files: a file-writing command on one could delete or replace them.
 GUARD_DIRS = {".claude", ".claude/agents", ".claude/hooks", ".claude/hooks/tests"}
@@ -371,6 +371,8 @@ def check_words(words: list[str], root: str, base: str | None, allow_gh: bool = 
     problem = credential_problem(command, args)  # first: git and clasp return early below
     if problem:
         return problem
+    if any(w.endswith("hooks/pf_cloud_read.py") for w in args):
+        return "the cloud read wrapper is for pf-cloud-reader only"
     if recursive_grep(command, args):
         return "recursive grep can read credential files (it ignores .gitignore); use rg"
     if command.startswith("python") and args[:2] == ["-m", "alembic"]:

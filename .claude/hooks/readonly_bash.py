@@ -52,7 +52,7 @@ SECRET_NAME = re.compile(
     re.IGNORECASE,
 )
 # Directories whose files are credentials: searching one lists them all (`rg . ~/.ssh`).
-SECRET_DIRS = {"secrets", ".ssh", ".aws", ".gnupg", ".kube", ".docker"}
+SECRET_DIRS = {"secrets", ".ssh", ".aws", ".gnupg", ".kube", ".docker", "pf-agent-gcloud"}
 PATH_PART = re.compile(r"^[\w.@+~-]+$")
 # Commands that read the files named on the command line: a glob could expand to a
 # credential file. rg is handled apart (their pattern may contain `*`).
@@ -74,11 +74,15 @@ UNIQ_ARG_OPTIONS = {"-f", "-s", "-w"}
 # Agents this hook guards.
 READ_ONLY_AGENTS = {
     "pf-orchestrator", "pf-reader", "pf-thinker", "pf-reviewer", "pf-tech-lead",
-    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer",
+    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer", "pf-cloud-reader",
 }
 # Agents that carry their own Bash hook (coder_guard, tester_bash). Only these pass here:
 # every other agent type, built-in or unknown, gets the full check (fail closed).
 OWN_HOOK_AGENTS = {"pf-coder", "pf-tester"}
+# The one agent that may run one extra form: the whole line `python3 -I <wrapper> <plain args>`.
+CLOUD_READER = "pf-cloud-reader"
+WRAPPER = ".claude/hooks/pf_cloud_read.py"
+WRAPPER_LINE = re.compile(r"^python3 -I (\S+)((?: [A-Za-z0-9_.=-]+)*)$")
 
 SEPARATOR_TOKENS = {"|", "&&", "||", ";"}
 # Harmless stderr redirections, removed before tokenizing.
@@ -296,6 +300,13 @@ def check_command(words: list[str]) -> str | None:
     return None
 
 
+def wrapper_line_ok(command: str) -> bool:
+    """True for exactly `python3 -I <absolute wrapper path> <plain words>`: no operator, quote or glob."""
+    match = WRAPPER_LINE.match(command)
+    root = os.environ.get("CLAUDE_PROJECT_DIR")
+    return bool(match and root and match.group(1) == os.path.join(os.path.realpath(root), WRAPPER))
+
+
 def check(command: str) -> str | None:
     problem = expansion_problem(command)
     if problem:
@@ -345,6 +356,8 @@ def main() -> int:
     command = (payload.get("tool_input") or {}).get("command", "")
     if not isinstance(command, str):
         return block("unexpected hook input; blocking")
+    if agent_type == CLOUD_READER and wrapper_line_ok(command):
+        return 0
     problem = check(command)
     return block(problem) if problem else 0
 
