@@ -210,6 +210,26 @@ def test_gh_pr_create(ws):
         assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
 
 
+RUN = "gh run list --repo mrturo-pf/pf-base --json status,conclusion,databaseId --limit 20"
+
+
+def test_gh_run_list(ws):
+    unset = "unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy SSL_CERT_FILE _SSL_CERT_FILE"
+    for line in (RUN, f"{unset} && {RUN}", RUN + " --branch docs/imp-054-x --status in_progress", RUN.replace("--limit 20", "--limit=50"),
+                 "gh run list --repo=mrturo-pf/pf-db --json=status"):
+        assert git_guard.evaluate(line, str(ws), credential_problem) == ("allow", None), line
+    for line in ("gh run list --repo mrturo-pf/pf-base", "gh run list --json status", RUN.replace("status,", "displayTitle,"), RUN.replace("status,", "workflowName,"), RUN.replace("status,", "headBranch,"),
+                 RUN.replace("status,", "status,,"), RUN + " --jq .", RUN + " -q .", RUN + " --template x", RUN + " --web", RUN + " -L 3",
+                 RUN.replace("--limit 20", "--limit 51"), RUN.replace("--limit 20", "--limit 0"), RUN.replace("--limit 20", "--limit x"),
+                 RUN + " --limit 3", RUN + " --status bogus", RUN + " --branch ../x", RUN + " --branch '--json'", RUN + " --workflow ci",
+                 RUN.replace("mrturo-pf/pf-base", "other/pf-base"), f"{RUN} && ls", f"echo x | {RUN}", f"{RUN} > out", f"cd x && {RUN}",
+                 f"unset FOO && {RUN}", f"unset HTTP_PROXY ; {RUN}", "gh run list --repo mrturo-pf/pf-base --json --limit 5"):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+    # the neighbours stay outside the allowlist: they fall through to the read-only rules, which refuse gh
+    for line in ("gh run view 1 --repo mrturo-pf/pf-base", "gh run watch 1", "gh run cancel 1", "gh run rerun 1"):
+        assert git_guard.evaluate(line, str(ws), credential_problem) == ("pass", None), line
+
+
 # End to end through readonly_bash.main with the agent type, as the session-wide hook sees it.
 def run_hook(root, command, agent_type="pf-git"):
     payload = {"agent_id": "a", "agent_type": agent_type, "tool_input": {"command": command}}
@@ -390,3 +410,12 @@ def test_shared_hook_scripts_outside_a_repository_are_refused(ws):
     module = ws / "modules/pf-svc-common/make"
     module.mkdir(parents=True)  # a make/ directory with no repository around it
     assert "not in a git repository" in verdict(ws, "commit -m x")[1]
+
+
+def test_gh_run_list_end_to_end(ws):
+    allowed = run_hook(ws, RUN)
+    assert allowed.returncode == 0 and allowed.stdout.strip() == "", allowed.stderr
+    assert run_hook(ws, RUN + " --jq .").returncode != 0
+    for neighbour in ("gh run view 1 --repo mrturo-pf/pf-base", "gh run cancel 1 --repo mrturo-pf/pf-base"):
+        assert run_hook(ws, neighbour).returncode != 0, neighbour
+    assert run_hook(ws, RUN, agent_type="pf-reader").returncode != 0

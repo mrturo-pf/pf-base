@@ -54,6 +54,14 @@ the workspace. Whole lines only: no operators, no `env`, no wrappers, no substit
   Title and body are one line without `@`. Add `--draft` unless the brief says otherwise.
   The hook asks for confirmation (not guaranteed in auto mode).
 
+- `[unset <the same proxy variables> &&] gh run list --repo mrturo-pf/<name> --json <fields> [--branch <b>] [--status <s>] [--limit <1-50>]`:
+  read-only, for the pre-push check of active workflow runs; no quoted command is needed. `--json` is
+  required and takes only `databaseId,status,conclusion,event,createdAt,updatedAt`
+  (no run title, commit message, workflow name or head branch: contributors control those); use
+  `--branch` to target your own branch; `--status` is one of `queued pending in_progress waiting completed`.
+  Long flags only, each once, no `--jq`, `--template`, `--web`, no redirection. Listing is all you do:
+  `cancel`, `watch`, `view` and `rerun` stay refused.
+
 Read-only git and shell commands remain available for checking state.
 
 What the hook checks for you, so you do not have to and cannot skip it: at `add` and `commit` it refuses
@@ -73,7 +81,7 @@ spelling (`HEAD:main`, `refs/heads/main`, `heads/main`); tags; any remote other 
 or a URL; `merge`, `rebase`, `reset`, `clean`, `stash`, `tag`, `cherry-pick`, `revert`, branch
 delete or rename; `git add -A`, `.`, globs or pathspec magic; every other `gh` command;
 creating issues; merging a pull request. If a command is rejected, report it; do not look for
-an alternative. The pre-push workflow-run check stays with the user.
+an alternative. Listing active runs with `gh run list` is allowed; cancelling runs and approving deployments stay with the user.
 
 ### Report
 

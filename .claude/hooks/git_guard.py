@@ -6,6 +6,8 @@ first-stage screens (expansion, multi-line input, command substitution). `evalua
   "pass"  not a write attempt: the normal read-only rules decide (git reads stay allowed there)
   "allow" a write form that matches its shape and passed the mechanical checks (exit 0)
   "ask"   `push` and `gh pr create`: the user is always prompted
+  "allow" also covers the read-only `gh run list` form (IMP-054 follow-up): fixed flags, `--json` of
+          a fixed field set of ids, states and times, so no commit message, run title, workflow or branch name reaches the agent
   "deny"  a write attempt that does not match, with the reason
 
 It never answers an explicit permission "allow": exiting 0 leaves the settings `ask` rules in force.
@@ -42,6 +44,13 @@ GH_REQUIRED_FLAGS = ("--repo", "--head", "--base", "--title", "--body")
 GH_REPO = re.compile(r"mrturo-pf/[A-Za-z0-9][A-Za-z0-9._-]*")
 HOOK_PATHS = (".githooks", "scripts/quality", "Makefile", ".pre-commit-config.yaml")
 LISTED_FILES = 25
+# `gh run list` (read-only, for the pre-push active-run check): `--repo` and `--json` are required; no title,
+# commit message, workflow name or head branch (repository contributors control those: injection channel), `--jq`,
+# `--template`, `--web` or short flag. Use `--branch` as a filter to target one branch; no field returns free text.
+GH_RUN_FLAGS = ("--repo", "--json", "--branch", "--status", "--limit")
+GH_RUN_FIELDS = {"databaseId", "status", "conclusion", "event", "createdAt", "updatedAt"}
+GH_RUN_STATUS = {"queued", "pending", "in_progress", "waiting", "completed"}
+RUN_BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,99}")
 
 CredentialCheck = Callable[[str, list[str]], "str | None"]
 
@@ -78,7 +87,7 @@ def is_attempt(words: list[str]) -> bool:
         return False
     if words[0] == "git":
         return git_subcommand(words[1:]) in WRITE_SUBCOMMANDS
-    return words[0] == "gh" and words[1:3] == ["pr", "create"]
+    return words[0] == "gh" and words[1:3] in (["pr", "create"], ["run", "list"])
 
 
 def run_git(repo: str, *args: str) -> tuple[int, str]:
@@ -318,13 +327,61 @@ def gh_flag_problem(args: list[str]) -> tuple[str | None, dict[str, str]]:
     return None, seen
 
 
-def check_gh(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+def gh_run_problem(args: list[str]) -> str | None:
+    seen: dict[str, str] = {}
+    index = 0
+    while index < len(args):
+        word = args[index]
+        index += 1
+        if not word.startswith("--") or word == "--":
+            return f"gh run list accepts only long flags, not: {word}"
+        name, has_value, value = word.partition("=")
+        if name not in GH_RUN_FLAGS:
+            return f"gh run list flag not allowed: {name}"
+        if name in seen:
+            return f"gh run list flag repeated: {name}"
+        if not has_value:
+            if index >= len(args):
+                return f"gh run list flag without a value: {name}"
+            value = args[index]
+            index += 1
+        seen[name] = value
+    for required in ("--repo", "--json"):
+        if required not in seen:
+            return f"gh run list requires {required}"
+    if not GH_REPO.fullmatch(seen["--repo"]):
+        return "gh run list --repo must be mrturo-pf/<repository>"
+    fields = seen["--json"].split(",")
+    if not set(fields) <= GH_RUN_FIELDS or "" in fields:
+        return f"gh run list --json takes only: {', '.join(sorted(GH_RUN_FIELDS))}"
+    if "--branch" in seen and (not RUN_BRANCH.fullmatch(seen["--branch"]) or ".." in seen["--branch"]):
+        return "gh run list --branch must be a plain branch name"
+    if "--status" in seen and seen["--status"] not in GH_RUN_STATUS:
+        return f"gh run list --status takes only: {', '.join(sorted(GH_RUN_STATUS))}"
+    if "--limit" in seen and not (re.fullmatch(r"[0-9]+", seen["--limit"]) and 1 <= int(seen["--limit"]) <= 50):
+        return "gh run list --limit must be a number from 1 to 50"
+    return None
+
+
+def gh_prefix_problem(segments: list[list[str]], separators: list[str], label: str) -> str | None:
     if len(segments) == 2:
         first = segments[0]
         if separators != ["&&"] or first[0] != "unset" or len(first) < 2 or not set(first[1:]) <= GH_UNSET_ALLOWED:
-            return deny("only `unset` of the proxy and CA variables may precede gh pr create")
+            return f"only `unset` of the proxy and CA variables may precede {label}"
     elif separators:
-        return deny("gh pr create must be the whole command")
+        return f"{label} must be the whole command"
+    return None
+
+
+def check_gh_run(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+    problem = gh_prefix_problem(segments, separators, "gh run list") or gh_run_problem(segments[-1][3:])
+    return deny(problem) if problem else ALLOW
+
+
+def check_gh(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+    problem = gh_prefix_problem(segments, separators, "gh pr create")
+    if problem:
+        return deny(problem)
     words = segments[-1]
     problem, seen = gh_flag_problem(words[3:])
     if problem:
@@ -359,6 +416,8 @@ def evaluate(command: str, root: str, credential_problem: CredentialCheck) -> tu
         return deny("a git or gh write may not use redirections or other shell operators")
     if segments[-1][:3] == ["gh", "pr", "create"]:
         return check_gh(segments, separators)
+    if segments[-1][:3] == ["gh", "run", "list"]:
+        return check_gh_run(segments, separators)
     if len(segments) != 1 or separators:
         return deny("a git write must be the whole command line")
     return check_git(segments[0], root, credential_problem)
