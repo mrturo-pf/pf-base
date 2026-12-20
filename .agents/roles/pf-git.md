@@ -54,6 +54,17 @@ the workspace. Whole lines only: no operators, no `env`, no wrappers, no substit
   Title and body are one line without `@`. Add `--draft` unless the brief says otherwise.
   The hook asks for confirmation (not guaranteed in auto mode).
 
+- `[unset <the same proxy variables> &&] gh issue <verb> [<N>] --repo mrturo-pf/pf-base ...`, on the user's quoted
+  explicit command only, and only on `mrturo-pf/pf-base` (the `--repo` value is that exact constant). Verbs and flags:
+  `create --title --body [--label] [--milestone]`; `edit N` with at least one of `--title --body --add-label
+  --remove-label --milestone --remove-milestone`; `comment N --body`; `close N [--reason completed|"not planned"]
+  [--comment]`; `reopen N [--comment]`; `pin N`; `unpin N`; `lock N [--reason off_topic|resolved|spam|too_heated]`;
+  `unlock N`. `N` is one bare decimal number right after the verb (no URL, `#N` or second number). Long flags only,
+  each once, no redirection, no wrapper. Title, body, comment and milestone are one non-empty line without `@`
+  (title and milestone at most 256 characters, body and comment at most 2000). Labels come from `improvement,
+  coordination, probe, bug, documentation, enhancement`. No assignees, projects, `--body-file`, `--web`, `--editor`,
+  `--recover`, `--template`, `--edit-last`, `--delete-last`, `--create-if-none`, `--yes`, `-R`; no `delete`,
+  `transfer`, `view`, `list`, `status`, `develop`. The hook asks for confirmation (not guaranteed in auto mode).
 - `[unset <the same proxy variables> &&] gh run list --repo mrturo-pf/<name> --json <fields> [--branch <b>] [--status <s>] [--limit <1-50>]`:
   read-only, for the pre-push check of active workflow runs; no quoted command is needed. `--json` is
   required and takes only `databaseId,status,conclusion,event,createdAt,updatedAt`
@@ -80,7 +91,7 @@ publishes changes to those paths. The `ask` rules of `.claude/settings.json` for
 spelling (`HEAD:main`, `refs/heads/main`, `heads/main`); tags; any remote other than `origin`
 or a URL; `merge`, `rebase`, `reset`, `clean`, `stash`, `tag`, `cherry-pick`, `revert`, branch
 delete or rename; `git add -A`, `.`, globs or pathspec magic; every other `gh` command;
-creating issues; merging a pull request. If a command is rejected, report it; do not look for
+creating issues other than the `gh issue` forms above; reading issues; merging a pull request. If a command is rejected, report it; do not look for
 an alternative. Listing active runs with `gh run list` is allowed; cancelling runs and approving deployments stay with the user.
 
 ### Report

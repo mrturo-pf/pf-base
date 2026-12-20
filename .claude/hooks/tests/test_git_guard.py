@@ -419,3 +419,89 @@ def test_gh_run_list_end_to_end(ws):
     for neighbour in ("gh run view 1 --repo mrturo-pf/pf-base", "gh run cancel 1 --repo mrturo-pf/pf-base"):
         assert run_hook(ws, neighbour).returncode != 0, neighbour
     assert run_hook(ws, RUN, agent_type="pf-reader").returncode != 0
+
+
+ISSUE = "gh issue {} --repo mrturo-pf/pf-base"
+
+
+def test_gh_issue_allowed_shapes_ask(ws):
+    unset = "unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy SSL_CERT_FILE _SSL_CERT_FILE"
+    base = ISSUE.format
+    for line, verb in (
+        (base("create") + " --title 't' --body 'b' --label improvement,probe --milestone M1", "create"),
+        (base("create") + " --title=t --body=b", "create"),
+        (base("edit 130") + " --add-label bug --remove-label probe", "edit"),
+        (base("edit 130") + " --title t2", "edit"),
+        (base("edit 130") + " --remove-milestone", "edit"),
+        (base("comment 130") + " --body 'hello'", "comment"),
+        (base("close 130") + " --reason 'not planned' --comment done", "close"),
+        (base("close 130") + " --reason completed", "close"),
+        (base("close 130"), "close"),
+        (base("reopen 130") + " --comment back", "reopen"),
+        (base("pin 130"), "pin"), (base("unpin 130"), "unpin"),
+        (base("lock 130") + " --reason resolved", "lock"), (base("lock 130"), "lock"), (base("unlock 130"), "unlock"),
+        (f"{unset} && " + base("pin 1"), "pin"),
+    ):
+        kind, reason = git_guard.evaluate(line, str(ws), credential_problem)
+        assert kind == "ask" and verb in reason and "mrturo-pf/pf-base" in reason, line
+
+
+def test_gh_issue_prompt_shows_title_body_and_labels(ws):
+    line = ISSUE.format("create") + " --title 'My title' --body 'My body' --label bug"
+    reason = git_guard.evaluate(line, str(ws), credential_problem)[1]
+    assert all(text in reason for text in ("My title", "My body", "bug", "a new issue"))
+    assert "#130" in git_guard.evaluate(ISSUE.format("pin 130"), str(ws), credential_problem)[1]
+
+
+def test_gh_issue_refusals(ws):
+    base = ISSUE.format
+    long_line = "x" * 257
+    for line in (
+        "gh issue create --title t --body b", base("create") + " --title t", base("create") + " --title t --body b --title u",
+        base("create") + " --title t --body b --label nope", base("create") + " --title t --body b --label bug,nope",
+        base("create") + " --title t --body b --label ''", base("create") + " --title t --body b --assignee x",
+        base("create") + " --title t --body b --project p", base("create") + " --title t --body b --web",
+        base("create") + " --title t --body b --template x", base("create") + " --title t --body b --body-file -",
+        base("create") + " --title t --body b --recover x", base("create") + " --title t --body b -R x/y",
+        base("create") + f" --title '{long_line}' --body b", base("create") + " --title t --body " + repr("x" * 2001),
+        base("create") + " --title '' --body b", base("create") + " --title t --body '@someone'",
+        base("create") + " --title t --body 'a\nb'", base("create") + " --title t --body b --milestone '@x'",
+        base("edit 130"), base("edit 130") + " --assignee x", base("edit 130") + " --add-project p", base("edit 130") + " --milestone M --remove-milestone",
+        base("edit 130") + " --remove-milestone=x", base("edit") + " --title t", base("edit #130") + " --title t",
+        base("edit https://github.com/mrturo-pf/pf-base/issues/130") + " --title t", base("edit 1 2") + " --title t",
+        base("edit 0130") + " --title t", base("edit 12345678") + " --title t", base("edit 130") + " -t x",
+        base("comment 130"), base("comment 130") + " --delete-last", base("comment 130") + " --edit-last --body b",
+        base("comment 130") + " --body-file -", base("comment 130") + " --body b --yes", base("comment 130") + " --body b --create-if-none",
+        base("comment 1") + " --body ~", base("comment 1") + " --body '~/x'", base("comment 1") + " --body '*'", base("comment 1") + " --body 'a\u202eb'",
+        base("close 130") + " --comment '@x'", base("close 130") + " --comment " + repr("x" * 2001), base("edit 1") + " --milestone " + repr("x" * 257),
+        base("close 130") + " --remove-milestone", base("lock 130") + " --reason bogus", base("close 130") + " --reason bogus", base("close 130") + " --reason 'not planned' --reason completed",
+        base("lock 130") + " --reason completed", base("pin 130") + " --comment x", base("unlock 130 131"),
+        "gh issue create --repo mrturo-pf/pf-db --title t --body b", "gh issue pin 130 --repo mrturo-pf/pf-base2",
+        "gh issue pin 130 --repo pf-base", "gh issue pin 130 --repo=other/pf-base", "gh issue pin 130 --repo mrturo-pf/pf-base --repo mrturo-pf/pf-base",
+        "gh issue pin 130",
+        base("delete 130"), base("delete 130") + " --yes", base("transfer 130 mrturo-pf/pf-db"), base("view 130"), base("list"), base("status"),
+        base("develop 130"), "gh issue", "gh issue --repo mrturo-pf/pf-base",
+        base("pin 130") + " && ls", f"echo x | {base('pin 130')}", f"{base('pin 130')} > out", f"cd x && {base('pin 130')}",
+        f"unset FOO && {base('pin 130')}", f"unset HTTP_PROXY ; {base('pin 130')}", f"{base('pin 130')} ; {base('pin 131')}",
+    ):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+
+
+def test_gh_issue_lock_reasons_and_milestone_rules(ws):
+    for reason in ("off_topic", "resolved", "spam", "too_heated"):
+        assert git_guard.evaluate(ISSUE.format("lock 1") + f" --reason {reason}", str(ws), credential_problem)[0] == "ask"
+    assert git_guard.evaluate(ISSUE.format("edit 1") + " --milestone " + "x" * 256, str(ws), credential_problem)[0] == "ask"
+
+
+def test_gh_issue_neighbours_stay_refused(ws):
+    for line in ("gh api repos/mrturo-pf/pf-base/issues -X POST", "gh issue-x create", "gh pr comment 1 --body b", "gh label create x"):
+        assert git_guard.evaluate(line, str(ws), credential_problem) == ("pass", None), line
+
+
+def test_gh_issue_end_to_end(ws):
+    asked = run_hook(ws, ISSUE.format("create") + " --title t --body b")
+    decision = json.loads(asked.stdout)["hookSpecificOutput"]
+    assert asked.returncode == 0 and decision["permissionDecision"] == "ask"
+    assert run_hook(ws, ISSUE.format("delete 1")).returncode == 2
+    assert run_hook(ws, ISSUE.format("view 1")).returncode == 2
+    assert run_hook(ws, ISSUE.format("pin 1"), agent_type="pf-reader").returncode == 2
