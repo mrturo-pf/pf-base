@@ -203,7 +203,7 @@ the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-pro
 - After `pf-git` reports, verify with `git -C <repo> status`, `log` and `show --stat`
   against the brief's files, and for a pull request the repository, head, base and draft
   state, before telling the user it is done; do not rely on the report alone. Every other
-  `gh` command, the pre-push workflow-run check, and merging stay with the user. The
+  `gh` command, cancelling workflow runs, and merging stay with the user; `pf-git` may list active runs with `gh run list` for the pre-push check. The
   owner reported a prompt for each of commit, push and `gh pr create` on 2026-12-19, outside
   auto mode only; the source (hook or `settings.json` `ask`) was not distinguished. `pf-git`
   works in auto mode too (owner decision, 2026-12-19). Re-probe in auto mode, 2026-12-20: `pf-git` saw no

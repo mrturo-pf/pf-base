@@ -316,8 +316,9 @@ then monitor the new run by its exact SHA or run ID (for example with `gh run wa
 Manual deployment approval always requires explicit user authorization.
 
 `pf-git` (not `pf-coder`) may run only the explicitly approved pull-request operation, in the
-runtime's allowlisted form, on an explicit user command; every other GitHub operation,
-including the pre-push workflow-run check, stays with the user. Details: the canonical
+runtime's allowlisted form, on an explicit user command; the read-only listing of workflow runs for the pre-push check
+(`gh run list`, fixed fields); every other GitHub operation, including cancelling runs,
+stays with the user. Details: the canonical
 `.agents/roles/pf-orchestrator.md` role and the active runtime adapter's permission guard.
 
 If GitHub is unreachable, retry a couple of times with a short wait and stop; never
