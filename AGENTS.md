@@ -317,7 +317,8 @@ Manual deployment approval always requires explicit user authorization.
 
 `pf-git` (not `pf-coder`) may run only the explicitly approved pull-request operation, in the
 runtime's allowlisted form, on an explicit user command; the read-only listing of workflow runs for the pre-push check
-(`gh run list`, fixed fields); every other GitHub operation, including cancelling runs,
+(`gh run list`, fixed fields); the fixed `gh issue` forms on `mrturo-pf/pf-base` only (create, edit, comment,
+close, reopen, pin, unpin, lock, unlock; never delete, transfer or read), each on an explicit user command; every other GitHub operation, including cancelling runs,
 stays with the user. Details: the canonical
 `.agents/roles/pf-orchestrator.md` role and the active runtime adapter's permission guard.
 

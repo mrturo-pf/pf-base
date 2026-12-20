@@ -5,7 +5,7 @@ first-stage screens (expansion, multi-line input, command substitution). `evalua
 
   "pass"  not a write attempt: the normal read-only rules decide (git reads stay allowed there)
   "allow" a write form that matches its shape and passed the mechanical checks (exit 0)
-  "ask"   `push` and `gh pr create`: the user is always prompted
+  "ask"   `push`, `gh pr create` and the fixed `gh issue` forms (IMP-058): the user is always prompted
   "allow" also covers the read-only `gh run list` form (IMP-054 follow-up): fixed flags, `--json` of
           a fixed field set of ids, states and times, so no commit message, run title, workflow or branch name reaches the agent
   "deny"  a write attempt that does not match, with the reason
@@ -52,6 +52,29 @@ GH_RUN_FIELDS = {"databaseId", "status", "conclusion", "event", "createdAt", "up
 GH_RUN_STATUS = {"queued", "pending", "in_progress", "waiting", "completed"}
 RUN_BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,99}")
 
+# `gh issue` (IMP-058): pf-base only, one fixed shape per verb, long flags once each, one-line values without `@`.
+ISSUE_REPO = "mrturo-pf/pf-base"
+ISSUE_LABELS = {"improvement", "coordination", "probe", "bug", "documentation", "enhancement"}
+ISSUE_NUMBER = re.compile(r"[1-9][0-9]{0,6}")
+ISSUE_TEXT_MAX = {"--title": 256, "--body": 2000, "--comment": 2000, "--milestone": 256}
+ISSUE_ENUMS = {
+    ("close", "--reason"): {"completed", "not planned"},
+    ("lock", "--reason"): {"off_topic", "resolved", "spam", "too_heated"},
+}
+# verb -> (takes a number, allowed flags, required flags); `edit` also needs at least one flag besides `--repo`.
+ISSUE_VERBS = {
+    "create": (False, {"--title", "--body", "--label", "--milestone"}, {"--title", "--body"}),
+    "edit": (True, {"--title", "--body", "--add-label", "--remove-label", "--milestone", "--remove-milestone"}, set()),
+    "comment": (True, {"--body"}, {"--body"}),
+    "close": (True, {"--reason", "--comment"}, set()),
+    "reopen": (True, {"--comment"}, set()),
+    "pin": (True, set(), set()),
+    "unpin": (True, set(), set()),
+    "lock": (True, {"--reason"}, set()),
+    "unlock": (True, set(), set()),
+}
+ISSUE_LABEL_FLAGS = {"--label", "--add-label", "--remove-label"}
+
 CredentialCheck = Callable[[str, list[str]], "str | None"]
 
 
@@ -87,7 +110,7 @@ def is_attempt(words: list[str]) -> bool:
         return False
     if words[0] == "git":
         return git_subcommand(words[1:]) in WRITE_SUBCOMMANDS
-    return words[0] == "gh" and words[1:3] in (["pr", "create"], ["run", "list"])
+    return words[0] == "gh" and (words[1:3] in (["pr", "create"], ["run", "list"]) or words[1:2] == ["issue"])
 
 
 def run_git(repo: str, *args: str) -> tuple[int, str]:
@@ -363,6 +386,82 @@ def gh_run_problem(args: list[str]) -> str | None:
     return None
 
 
+def gh_issue_problem(verb: str, args: list[str]) -> tuple[str | None, str, dict[str, str]]:
+    """The problem (or None), the issue number ("" for create) and the flags of a `gh issue <verb>` line."""
+    label = f"gh issue {verb}"
+    takes_number, allowed, required = ISSUE_VERBS[verb]
+    number = ""
+    if takes_number:
+        if not args or not ISSUE_NUMBER.fullmatch(args[0]):
+            return (f"{label} needs one bare issue number right after the verb", number, {})
+        number, args = args[0], args[1:]
+    seen: dict[str, str] = {}
+    index = 0
+    while index < len(args):
+        word = args[index]
+        index += 1
+        if not word.startswith("--") or word == "--":
+            return (f"{label} accepts only long flags, not: {word}", number, seen)
+        name, has_value, value = word.partition("=")
+        if name not in allowed | {"--repo"}:
+            return (f"{label} flag not allowed: {name}", number, seen)
+        if name in seen:
+            return (f"{label} flag repeated: {name}", number, seen)
+        if name == "--remove-milestone":
+            if has_value:
+                return (f"{label} --remove-milestone takes no value", number, seen)
+            seen[name] = ""
+            continue
+        if not has_value:
+            if index >= len(args):
+                return (f"{label} flag without a value: {name}", number, seen)
+            value = args[index]  # a value may start with `--`: it is the literal value
+            index += 1
+        seen[name] = value
+    if seen.get("--repo") != ISSUE_REPO:
+        return (f"{label} --repo must be exactly {ISSUE_REPO}", number, seen)
+    missing = sorted(required - set(seen))
+    if missing:
+        return (f"{label} requires {', '.join(missing)}", number, seen)
+    if verb == "edit" and len(seen) < 2:
+        return (f"{label} needs at least one flag to change", number, seen)
+    if "--milestone" in seen and "--remove-milestone" in seen:
+        return (f"{label} cannot set and remove the milestone together", number, seen)
+    for name, value in seen.items():
+        if name in ISSUE_LABEL_FLAGS:
+            labels = value.split(",")
+            if not set(labels) <= ISSUE_LABELS:
+                return (f"{label} {name} takes only: {', '.join(sorted(ISSUE_LABELS))}", number, seen)
+        elif (verb, name) in ISSUE_ENUMS:
+            if value not in ISSUE_ENUMS[(verb, name)]:
+                return (f"{label} {name} takes only: {', '.join(sorted(ISSUE_ENUMS[(verb, name)]))}", number, seen)
+        elif name in ISSUE_TEXT_MAX:
+            if not value.strip() or "\n" in value or "\r" in value or len(value) > ISSUE_TEXT_MAX[name]:
+                return (f"{label} {name} must be a non-empty single line of at most {ISSUE_TEXT_MAX[name]} characters", number, seen)
+            # shortcut: the hook cannot see quoting, so a value that is only glob characters or starts with `~` is refused (the shell would expand it); a glob inside longer text is not caught
+            if not value.isprintable() or value.startswith("~") or not value.strip("*?[]"):
+                return (f"{label} {name} must be printable text that a shell cannot expand (no leading ~, no bare glob)", number, seen)
+            if "@" in value:
+                return (f"{label} {name} may not contain @ (it notifies a real person)", number, seen)
+    return None, number, seen
+
+
+def check_gh_issue(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+    words = segments[-1]
+    verb = words[2] if len(words) > 2 else ""
+    if verb not in ISSUE_VERBS:
+        return deny(f"gh issue verb not allowed: {verb or '(none)'}")
+    problem = gh_prefix_problem(segments, separators, f"gh issue {verb}")
+    if problem:
+        return deny(problem)
+    problem, number, seen = gh_issue_problem(verb, words[3:])
+    if problem:
+        return deny(problem)
+    shown = "; ".join(f"{name} {printable(value)!r}" for name, value in seen.items() if name != "--repo")
+    target = f"issue #{number}" if number else "a new issue"
+    return ("ask", f"pf-git wants to {verb} {target} in {ISSUE_REPO}: {shown or 'no other flags'}; confirm the user commanded it")
+
+
 def gh_prefix_problem(segments: list[list[str]], separators: list[str], label: str) -> str | None:
     if len(segments) == 2:
         first = segments[0]
@@ -418,6 +517,8 @@ def evaluate(command: str, root: str, credential_problem: CredentialCheck) -> tu
         return check_gh(segments, separators)
     if segments[-1][:3] == ["gh", "run", "list"]:
         return check_gh_run(segments, separators)
+    if segments[-1][:2] == ["gh", "issue"]:
+        return check_gh_issue(segments, separators)
     if len(segments) != 1 or separators:
         return deny("a git write must be the whole command line")
     return check_git(segments[0], root, credential_problem)
