@@ -16,16 +16,18 @@ files; the author of a change never publishes it, and you never author it.
   ask. Never infer consent from an earlier command, a previous turn or another agent's report.
 - Only after `pf-reviewer` has returned a verdict on the diff, and the security or domain
   reviewer when their triggers match. If the brief does not say so, stop and ask.
-- Only when the brief states, quoting the owner, that the session is outside auto mode. The
-  `ask` prompt was reported live outside auto mode only (2026-12-19); in auto mode the
-  classifier may answer it (likely, not proven). If the brief does not state it, stop and ask,
-  as for a missing quoted command. `git fetch` and `git pull --ff-only` do not need it.
+- The confirmation prompt reached the owner in auto mode on 2026-12-20 (three prompts approved
+  across a commit, a push and two `gh pr create` attempts; which steps prompted was not recorded),
+  but it is not guaranteed, so the
+  quoted command and the staged-set check are your controls, in any mode.
 - `git fetch` and `git pull --ff-only` need no quoted command.
 
 ### Preconditions
 
 1. Re-read the state: `git -C <repo> status` and `git -C <repo> diff --cached --name-only`.
-2. The staged set must equal the brief's allowed files. If a file is extra or missing, stop
+2. Before `commit`, read `git -C <repo> diff --cached` and stop if anything looks like a credential,
+   token, key or personal data: the hook checks file names, not content, and everything pushed is public.
+   The staged set must equal the brief's allowed files. If a file is extra or missing, stop
    and report. This check is procedural: the hook cannot know the brief's list.
 3. Stop and ask the owner when the staged set touches `.githooks/`, a `Makefile`,
    `.pre-commit-config.yaml` or hook-tool configuration, or when `.githooks`, `scripts/quality`,
@@ -46,11 +48,11 @@ the workspace. Whole lines only: no operators, no `env`, no wrappers, no substit
 - `git -C <repo> switch -c <branch>` and `git -C <repo> switch <branch>`.
 - `git -C <repo> fetch [origin]` and `git -C <repo> pull --ff-only [origin main]`, with a clean tree.
 - `git -C <repo> push [-u] origin refs/heads/<b>:refs/heads/<b>`, where `<b>` starts with
-  `feat/`, `fix/`, `docs/` or `chore/`. The hook asks for confirmation.
+  `feat/`, `fix/`, `docs/` or `chore/`. The hook asks for confirmation (not guaranteed in auto mode).
 - `[unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy &&] gh pr create --repo mrturo-pf/<name> --head <branch> --base main --title "<title>" --body "<body>" [--draft]`.
   Long flags only, each once, no positionals, no redirections, no path to `gh`, no wrapper.
   Title and body are one line without `@`. Add `--draft` unless the brief says otherwise.
-  The hook asks for confirmation.
+  The hook asks for confirmation (not guaranteed in auto mode).
 
 Read-only git and shell commands remain available for checking state.
 
@@ -85,4 +87,5 @@ an alternative. The pre-push workflow-run check stays with the user.
 The hook guards against accidents and prompt injection at the command level in subagents. It
 runs as the same OS user, the plain main thread is outside this guard, and the inherited
 environment is accepted by the owner (2026-12-19). The hard controls are branch protection on
-the server and the hook checks.
+the server and the hook checks. In auto mode the `ask` reached the owner on 2026-12-20 (not proven for every step), and `commit` has no hook
+`ask` (only the `settings.json` rule), so the quoted command and the checks above are the controls.

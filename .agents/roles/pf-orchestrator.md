@@ -205,11 +205,13 @@ the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-pro
   state, before telling the user it is done; do not rely on the report alone. Every other
   `gh` command, the pre-push workflow-run check, and merging stay with the user. The
   owner reported a prompt for each of commit, push and `gh pr create` on 2026-12-19, outside
-  auto mode only; the source (hook or `settings.json` `ask`) was not distinguished. In auto
-  mode the classifier may answer the `ask` (likely, not proven), so delegate publishing to
-  `pf-git` only when the user is outside auto mode: state that, quoted from the owner, in the
-  `pf-git` brief, and if you cannot establish it, ask the user to leave auto mode first. The
-  quoted user command in the brief stays the control.
+  auto mode only; the source (hook or `settings.json` `ask`) was not distinguished. `pf-git`
+  works in auto mode too (owner decision, 2026-12-19). Re-probe in auto mode, 2026-12-20: `pf-git` saw no
+  prompt, but the owner saw and approved three prompts during a commit, a push and two `gh pr create`
+  attempts (which steps prompted was not recorded; `commit` has no hook `ask`, only the `settings.json`
+  rule), so a prompt can reach the human in auto mode, but this is not guaranteed, and the controls
+  that remain are the quoted user command in the brief, the hook's command and branch checks,
+  branch protection (as documented in `AGENTS.md`; no organization rulesets exist, checked 2026-12-20) and the reviewers.
 - Reminders: create one only when the user asks for it or approves a proposal, and save it
   only in Google Tasks, never in Todoist or another tool. If the runtime has no Google Tasks
   tool, do not use another service: give the user the exact task text and due date to add
