@@ -160,6 +160,7 @@ def hooks_problem(repo: str, root: str) -> str | None:
     code, out = run_git(repo, "config", "--get", "core.hooksPath")
     if code not in (0, 1) or out.strip() not in ("", ".githooks"):
         return "core.hooksPath must be unset or .githooks; the owner decides"
+    hooks_path_set = bool(out.strip())
     code, out = run_git(repo, "status", "--porcelain", "-z", "-uall", "--", *HOOK_PATHS)
     if code or out.strip("\0"):
         return "hook-reachable paths (.githooks, scripts/quality, Makefile) are not clean; the owner decides"
@@ -171,6 +172,8 @@ def hooks_problem(repo: str, root: str) -> str | None:
             code, out = run_git(os.path.realpath(shared), "status", "--porcelain", "-z", "-uall", "--", *paths)
             if code or out.strip("\0"):
                 return f"shared hook scripts ({', '.join(paths)}) are not clean; the owner decides"
+    if hooks_path_set:  # git runs only the committed .githooks, checked clean above; .git/hooks is not run
+        return None
     code, out = run_git(repo, "rev-parse", "--git-path", "hooks")
     hooks = out.strip()
     if code or not hooks:
