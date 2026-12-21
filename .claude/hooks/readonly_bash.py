@@ -52,7 +52,7 @@ SECRET_NAME = re.compile(
     re.IGNORECASE,
 )
 # Directories whose files are credentials: searching one lists them all (`rg . ~/.ssh`).
-SECRET_DIRS = {"secrets", ".ssh", ".aws", ".gnupg", ".kube", ".docker", "pf-agent-gcloud", "pf-agent-neon"}
+SECRET_DIRS = {"secrets", ".ssh", ".aws", ".gnupg", ".kube", ".docker", "pf-agent-gcloud", "pf-agent-neon", "gcloud", "pf-agent-operator"}
 PATH_PART = re.compile(r"^[\w.@+~-]+$")
 # Commands that read the files named on the command line: a glob could expand to a
 # credential file. rg is handled apart (their pattern may contain `*`).
@@ -87,6 +87,11 @@ WRAPPER_LINE = re.compile(r"^python3 -I (\S+)((?: [A-Za-z0-9_.=-]+)*)$")
 # The agent that publishes (IMP-054). Its git and gh write forms are decided by git_guard.py, imported
 # lazily so that a broken guard blocks this agent only; any other line gets the read-only rules.
 PF_GIT = "pf-git"
+
+# The agent that operates Cloud Scheduler (IMP-055). It is NOT read-only, so it is not in READ_ONLY_AGENTS: it has
+# its own set, and the drift test counts it. Its one extra form (the wrapper line) is decided by operator_guard.py,
+# imported lazily; every other line gets the read-only rules.
+OPERATOR_AGENTS = {"pf-cloud-operator"}
 
 SEPARATOR_TOKENS = {"|", "&&", "||", ";"}
 # Harmless stderr redirections, removed before tokenizing.
@@ -233,6 +238,26 @@ def check_uniq(args: list[str]) -> str | None:
     return None
 
 
+# Directories under the home that hold credentials or the operator's private files (IMP-055): a recursive search
+# whose operand is one of them or an ANCESTOR of one (`~`, `~/.config`, `/`) would read them, because rg and find
+# enter a directory named on the command line.
+HOME_SECRETS = (".config/gcloud", ".config/pf-agent-operator", ".config/pf-agent-gcloud", ".config/pf-agent-neon",
+                ".ssh", ".aws", ".gnupg", ".kube", ".docker")
+
+
+def reaches_home_secret(arg: str) -> bool:
+    if arg.startswith("-") or not arg:
+        return False
+    root = os.environ.get("CLAUDE_PROJECT_DIR", "") or os.getcwd()
+    target = os.path.realpath(os.path.join(root, os.path.expanduser(arg)))
+    home = os.path.realpath(os.path.expanduser("~"))
+    for secret in HOME_SECRETS:
+        full = os.path.join(home, secret)
+        if full == target or full.startswith(target.rstrip(os.sep) + os.sep) or target.startswith(full + os.sep):
+            return True
+    return False
+
+
 def secret_argument(command: str, args: list[str]) -> str | None:
     """Return an argument that names a credential file (also as `--opt=path`, `rev:path`)."""
     # rg: the first plain word is the pattern. Any other way to give it (-e, -f, attached
@@ -253,6 +278,8 @@ def secret_argument(command: str, args: list[str]) -> str | None:
         if GLOB_CHARS & set(arg):
             if command in GLOB_READERS or command in SEARCH_COMMANDS:
                 return arg
+        if (command in SEARCH_COMMANDS or command == "find") and reaches_home_secret(arg):
+            return arg
         tail = arg.split("=", 1)[-1]
         for value in (arg, tail, tail.split(":", 1)[-1], re.sub(r"^-[A-Za-z]", "", arg)):
             parts = [p for p in re.split(r"[/:]", value) if p]
@@ -397,6 +424,18 @@ def main() -> int:
             return ask(reason or "confirm")
         if verdict == "allow":
             return 0
+    if isinstance(agent_type, str) and agent_type in OPERATOR_AGENTS:
+        problem = screen(command)
+        if problem:
+            return block(problem)
+        sys.path.append(os.path.dirname(os.path.realpath(__file__)))  # after the standard library, never before
+        import operator_guard  # lazy: an error here is turned into a block by guarded_main
+
+        verdict, reason = operator_guard.evaluate(command, os.environ.get("CLAUDE_PROJECT_DIR", ""), payload.get("permission_mode"))
+        if verdict == "deny":
+            return block(reason or "operator wrapper not allowed")
+        if verdict == "ask":
+            return ask(reason or "confirm")
     problem = check(command)
     return block(problem) if problem else 0
 

@@ -45,3 +45,21 @@ def test_coder_cannot_write_the_wrapper_files(path, workspace):
 
 def test_coder_can_still_run_the_wrapper_tests(workspace):
     assert run("Bash", {"command": "python3 -m pytest .claude/hooks/tests/test_pf_cloud_read.py"}, workspace) == 0
+
+
+@pytest.mark.parametrize("command", [
+    "python3 -I .claude/hooks/pf_cloud_operate.py pause daily",
+    "python3 /x/pf/.claude/hooks/pf_cloud_operate.py run daily",
+])
+def test_coder_cannot_run_the_operator_wrapper(command, workspace):
+    assert run("Bash", {"command": command}, workspace) == 2
+
+
+@pytest.mark.parametrize("path", [
+    ".claude/hooks/pf_cloud_operate.py",
+    ".claude/hooks/operator_guard.py",
+    ".claude/agents/pf-cloud-operator.md",
+    ".agents/roles/pf-cloud-operator.md",
+])
+def test_coder_cannot_write_the_operator_files(path, workspace):
+    assert run("Write", {"file_path": str(workspace / path), "content": "x"}, workspace) == 2

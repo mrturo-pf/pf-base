@@ -68,6 +68,8 @@ CASES = [
     (".env.local", True, True),
     ("a/b/prod.env", True, True),
     ("secrets/prod.env", True, True),
+    (".config/pf-agent-operator/jobs.json", True, True),
+    (".config/gcloud/configurations/config_pf-operator", True, True),
     (".env.example", False, False),
     (".env.sample", False, False),
     (".env.template", False, False),

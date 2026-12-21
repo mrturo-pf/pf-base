@@ -8,7 +8,7 @@ This directory is the portable source layer for the PF agent roster.
 - `.claude/agents/` is a thin Claude Code adapter and retains Claude hooks.
 - `.wibey/agents/` is a thin project-scoped Code Puppy adapter.
 
-`pf-cloud-reader` and `pf-git` are Claude-only: they have no Code Puppy adapter until
+`pf-cloud-reader`, `pf-cloud-operator` and `pf-git` are Claude-only: they have no Code Puppy adapter until
 enforcement exists there.
 
 Edit only `.agents/roles/` and regenerate both runtime adapters:

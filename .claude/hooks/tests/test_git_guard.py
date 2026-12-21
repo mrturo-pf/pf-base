@@ -108,6 +108,21 @@ def test_commit_refuses_dirty_hook_paths_and_hooks(ws):
     assert ".git/hooks" in verdict(ws, "commit -m x")[1]
 
 
+def test_committed_githooks_path_ignores_git_hooks_dir(ws):
+    (ws / ".githooks").mkdir()
+    (ws / ".githooks/pre-commit").write_text("#!/bin/sh\n")
+    git(ws, "add", "-f", ".githooks/pre-commit")
+    git(ws, "commit", "-m", "chore: add hooks")
+    git(ws, "config", "core.hooksPath", ".githooks")
+    (ws / "c.txt").write_text("c")
+    git(ws, "add", "c.txt")
+    assert verdict(ws, "commit -m x") == ("allow", None)
+    (ws / ".git/hooks/pre-commit").write_text("#!/bin/sh\n")  # not run by git while hooksPath is set
+    assert verdict(ws, "commit -m x") == ("allow", None)
+    (ws / ".githooks/pre-commit").write_text("#!/bin/sh\necho changed\n")
+    assert "not clean" in verdict(ws, "commit -m x")[1]
+
+
 def test_switch(ws):
     for line in ("switch -c feat/new", "switch main", "switch feat/x", "switch docs/y-z"):
         assert verdict(ws, line) == ("allow", None), line

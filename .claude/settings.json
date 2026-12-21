@@ -40,6 +40,9 @@
       "Read(~/.config/pf-agent-gcloud/**)",
       "Read(**/pf-agent-neon/**)",
       "Read(~/.config/pf-agent-neon/**)",
+      "Read(**/pf-agent-operator/**)",
+      "Read(~/.config/pf-agent-operator/**)",
+      "Read(**/.config/gcloud/**)",
       "mcp__claude_ai_Neon",
       "mcp__plugin_neon_neon"
     ],

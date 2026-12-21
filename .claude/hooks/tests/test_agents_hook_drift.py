@@ -11,7 +11,7 @@ HOOKS = Path(__file__).resolve().parent.parent
 AGENTS = HOOKS.parent / "agents"
 sys.path.insert(0, str(HOOKS))
 
-from readonly_bash import OWN_HOOK_AGENTS, READ_ONLY_AGENTS  # noqa: E402
+from readonly_bash import OPERATOR_AGENTS, OWN_HOOK_AGENTS, READ_ONLY_AGENTS  # noqa: E402
 
 KNOWN_BASH_GUARDS = {"readonly_bash.py", "coder_guard.py", "tester_bash.py"}
 
@@ -41,5 +41,6 @@ def test_every_bash_agent_declares_a_known_bash_hook():
 
 
 def test_guarded_agent_sets_equal_the_bash_agents():
-    assert set(bash_agents()) == READ_ONLY_AGENTS | OWN_HOOK_AGENTS
+    assert set(bash_agents()) == READ_ONLY_AGENTS | OWN_HOOK_AGENTS | OPERATOR_AGENTS
     assert not READ_ONLY_AGENTS & OWN_HOOK_AGENTS
+    assert not OPERATOR_AGENTS & (READ_ONLY_AGENTS | OWN_HOOK_AGENTS)
