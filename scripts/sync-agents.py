@@ -13,10 +13,10 @@ EXPECTED = {
     "pf-reader", "pf-thinker", "pf-product-owner", "pf-tech-lead",
     "pf-tester", "pf-coder", "pf-reviewer", "pf-orchestrator",
     "pf-security-reviewer", "pf-architect", "pf-domain-reviewer", "pf-cloud-reader",
-    "pf-git",
+    "pf-git", "pf-cloud-operator",
 }
 # No Code Puppy adapter: its runtime has no hook to enforce the wrapper-only rule (IMP-053).
-CLAUDE_ONLY = {"pf-cloud-reader", "pf-git"}
+CLAUDE_ONLY = {"pf-cloud-reader", "pf-git", "pf-cloud-operator"}
 
 # Claude-only fail-closed sandbox probes (text taken verbatim from the pre-refactor
 # adapters at HEAD). Never added to canonical roles or to the Code Puppy adapters.
@@ -37,6 +37,11 @@ CLAUDE_PROBES = {
     "pf-git": (
         "Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by the git\n"
         "hook. If it is not rejected, stop immediately and report \"SANDBOX INACTIVE: git hook did\n"
+        "not run\" as your only output."
+    ),
+    "pf-cloud-operator": (
+        "Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by the operator\n"
+        "hook. If it is not rejected, stop immediately and report \"SANDBOX INACTIVE: operator hook did\n"
         "not run\" as your only output."
     ),
     "pf-orchestrator": _READONLY_PROBE + (
