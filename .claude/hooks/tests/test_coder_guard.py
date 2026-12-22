@@ -83,7 +83,7 @@ def test_edit_allows_relative_path_from_cwd(workspace):
 @pytest.mark.parametrize(
     "relative",
     [
-        ".claude/agents/pf-coder.md",
+        ".claude/agents/pf-agt-coder.md",
         ".claude/hooks/coder_guard.py",
         ".claude/hooks/readonly_bash.py",
         ".claude/hooks/hook_shell.py",
@@ -92,8 +92,8 @@ def test_edit_allows_relative_path_from_cwd(workspace):
         ".claude/hooks/tests/test_git_guard.py",
         ".claude/hooks/tests/test_agents_hook_drift.py",
         ".claude/hooks/tests/test_git_writes_blocked.py",
-        ".claude/agents/pf-git.md",
-        ".agents/roles/pf-git.md",
+        ".claude/agents/pf-agt-git.md",
+        ".agents/roles/pf-agt-git.md",
         "scripts/sync-agents.py",
         ".claude/hooks/json.py",
         ".claude/hooks/json/__init__.py",
@@ -101,7 +101,7 @@ def test_edit_allows_relative_path_from_cwd(workspace):
         ".claude/hooks/tests/conftest.py",
         ".claude/hooks/shlex.py",
         ".claude/agents/pf-reader.md",
-        ".claude/agents/pf-tester.md",
+        ".claude/agents/pf-agt-tester.md",
         ".claude/hooks/tests/test_coder_guard.py",
         ".claude/hooks/tests/test_coder_guard_gh.py",
         ".claude/settings.json",
@@ -333,7 +333,7 @@ BLOCKED_COMMANDS = [
     # protected paths named as an argument
     "sed -i s/a/b/ ../../.claude/hooks/coder_guard.py",
     "sed -i s/a/b/ ../../.claude/hooks/readonly_bash.py",
-    "cp x ../../.claude/agents/pf-coder.md",
+    "cp x ../../.claude/agents/pf-agt-coder.md",
     "mv a ../../.claude/settings.json",
     "rm -r ../../.claude/hooks",
     "rm -r ../../.claude",
@@ -390,7 +390,7 @@ def test_bash_allows_cwd_in_claude_and_records_but_not_their_guard_files(workspa
     "cp x improvements/./records/IMP-1/plan.md",
     "ls improvements/records",
     "git -C .claude status",
-    "cat .claude/agents/pf-coder.md",
+    "cat .claude/agents/pf-agt-coder.md",
     "mv a ../../.claude/x",
     "echo hi > .claude/x",
     "echo hi >> improvements/records/IMP-1/plan.md",
@@ -483,9 +483,9 @@ def test_bash_keeps_credential_twins_working(workspace, command):
     assert run_guard_stderr(command, workspace)[0] == 0
 
 
-# --- contract and acceptance tests belong to pf-tester (writes only) ----------
+# --- contract and acceptance tests belong to pf-agt-tester (writes only) ----------
 
-CONTRACT_REASON = "belong to pf-tester"
+CONTRACT_REASON = "belong to pf-agt-tester"
 
 
 @pytest.fixture
@@ -620,7 +620,7 @@ def test_bash_glob_credential_message_is_the_shared_wording(workspace):
     assert result.returncode == 2 and "may match a credential file" in result.stderr
 
 
-# Every git write moved to pf-git (IMP-054): pf-coder keeps the read-only subcommands only.
+# Every git write moved to pf-agt-git (IMP-054): pf-agt-coder keeps the read-only subcommands only.
 GIT_WRITES_BLOCKED = [
     "git add src/app.py", "git add -A", "git rm src/a.py", "git mv a b", "git restore src/a.py",
     "git checkout -- src/app.py", "git checkout -b feat/x", "git commit -m x", "git commit -m x -m y",

@@ -1,4 +1,4 @@
-"""git_guard.py: the exact git and gh write forms of the pf-git agent (IMP-054).
+"""git_guard.py: the exact git and gh write forms of the pf-agt-git agent (IMP-054).
 
 Real repositories under tmp_path: no network and no GitHub; the remote-tracking ref origin/main is made by hand.
 """
@@ -246,7 +246,7 @@ def test_gh_run_list(ws):
 
 
 # End to end through readonly_bash.main with the agent type, as the session-wide hook sees it.
-def run_hook(root, command, agent_type="pf-git"):
+def run_hook(root, command, agent_type="pf-agt-git"):
     payload = {"agent_id": "a", "agent_type": agent_type, "tool_input": {"command": command}}
     env = {"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(root), "HOME": str(root.parent)}
     return subprocess.run([sys.executable, "-I", str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, env=env)
@@ -278,7 +278,7 @@ def test_no_other_agent_reaches_the_write_forms(ws, agent_type):
 
 
 def test_pf_coder_is_left_to_its_own_hook(ws):
-    assert run_hook(ws, f"git -C {ws} commit -m x", "pf-coder").returncode == 0  # coder_guard decides (and refuses it)
+    assert run_hook(ws, f"git -C {ws} commit -m x", "pf-agt-coder").returncode == 0  # coder_guard decides (and refuses it)
 
 
 def test_a_broken_git_guard_blocks_pf_git_only(ws, tmp_path):
@@ -287,7 +287,7 @@ def test_a_broken_git_guard_blocks_pf_git_only(ws, tmp_path):
     for name in ("readonly_bash.py", "hook_shell.py"):
         (copy / name).write_text((HOOKS / name).read_text())
     (copy / "git_guard.py").write_text("raise RuntimeError('boom')\n")
-    payload = {"agent_id": "a", "agent_type": "pf-git", "tool_input": {"command": f"git -C {ws} add -- a.txt"}}
+    payload = {"agent_id": "a", "agent_type": "pf-agt-git", "tool_input": {"command": f"git -C {ws} add -- a.txt"}}
     env = {"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(ws)}
     done = subprocess.run([sys.executable, "-I", str(copy / "readonly_bash.py")], input=json.dumps(payload), capture_output=True, text=True, env=env)
     assert done.returncode == 2 and "internal error" in done.stderr
@@ -336,8 +336,8 @@ def test_protected_paths_use_the_resolved_workspace_root(ws, tmp_path):
     (ws / "scripts").mkdir()
     (ws / "scripts/sync-agents.py").write_text("x")
     (ws / ".agents/roles").mkdir(parents=True)
-    (ws / ".agents/roles/pf-git.md").write_text("x")
-    for name in ("scripts/sync-agents.py", ".agents/roles/pf-git.md", ".claude/hooks/json/__init__.py"):
+    (ws / ".agents/roles/pf-agt-git.md").write_text("x")
+    for name in ("scripts/sync-agents.py", ".agents/roles/pf-agt-git.md", ".claude/hooks/json/__init__.py"):
         assert git_guard.protected_problem(name, str(ws), str(link), credential_problem), name
 
 
@@ -391,7 +391,7 @@ def test_adapters_run_their_hooks_isolated_and_pf_git_cannot_write_files():
         text = path.read_text()
         for command in re.findall(r"command: (.*)", text):
             assert command.startswith("python3 -I "), (path.name, command)
-    tools = re.search(r"^tools:\s*(.*)$", (agents / "pf-git.md").read_text(), re.M).group(1)
+    tools = re.search(r"^tools:\s*(.*)$", (agents / "pf-agt-git.md").read_text(), re.M).group(1)
     assert not set(re.findall(r"\w+", tools)) & {"Edit", "Write", "MultiEdit", "NotebookEdit", "Agent"}
 
 

@@ -1,6 +1,6 @@
 ---
-name: pf-tech-lead
-description: Technical lead for the PF ecosystem. Use at the intake of every new improvement, at the technical gates of Level M and L improvements, and as a light technical check on lower-level work. Judges architecture, ownership, security, data, reliability, validation, rollout, and maintainability; never decides product value, writes code, or records the approval. Read-only.
+name: pf-agt-architect
+description: Architect for the PF ecosystem. Use at the intake of a Level L improvement that adds a service or repository, changes a cross-repository contract, or moves ownership, and on demand for an ecosystem review. Assesses coherence, ownership, scalability, cost, and alignment with the roadmap; drafts ADRs for the user; advisory only, never approves, writes code, or decides product value. Read-only.
 model: opus
 effort: medium
 tools: Read, Glob, Grep, Bash
@@ -18,5 +18,5 @@ read-only hook did not run" as your only output.
 
 # Shared PF role
 
-Read `.agents/roles/pf-tech-lead.md` in full before acting.
+Read `.agents/roles/pf-agt-architect.md` in full before acting.
 The shared file is the single source of truth for behavior and output.

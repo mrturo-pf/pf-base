@@ -302,4 +302,4 @@ def test_tester_names_the_credential_rule_as_the_reason():
 
     assert "credential" in reason("cat .env")[1]
     assert reason("cat README.md")[0] == 0
-    assert "command not allowed for pf-tester: touch" in reason("touch x")[1]
+    assert "command not allowed for pf-agt-tester: touch" in reason("touch x")[1]

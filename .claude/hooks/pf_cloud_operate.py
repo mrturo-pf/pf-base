@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cloud Scheduler operator wrapper for the pf-cloud-operator agent (IMP-055, slice 1a).
+"""Cloud Scheduler operator wrapper for the pf-agt-cloud-operator agent (IMP-055, slice 1a).
 
 Usage: python3 -I pf_cloud_operate.py <pause|resume|run> <job alias>. Nothing else runs: no other verb, no
 flag, no job name and no location from the caller. The alias maps to one exact (job name, location) pair held

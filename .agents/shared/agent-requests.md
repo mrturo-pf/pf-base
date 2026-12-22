@@ -1,6 +1,6 @@
 # Reviewer protocol
 
-`pf-thinker`, `pf-product-owner`, `pf-tech-lead`, `pf-security-reviewer`, `pf-domain-reviewer`, and `pf-architect`
+`pf-thinker`, `pf-agt-product-owner`, `pf-agt-tech-lead`, `pf-security-reviewer`, `pf-domain-reviewer`, and `pf-agt-architect`
 cannot call other agents. When they
 need exploration or a design they return one of these blocks, and the main session runs
 the other agent and re-invokes them with the answer. They may send both in one reply;
@@ -12,7 +12,7 @@ ask for everything needed at once to save rounds.
   provisional result and marks what depends on them.
 - **Question for pf-thinker.** The one question; the context it needs (artifact paths,
   `path:line`); the options already seen; what answer would let the requester decide.
-  `pf-product-owner`, `pf-tech-lead`, `pf-security-reviewer`, `pf-domain-reviewer`, and `pf-architect` return it
+  `pf-agt-product-owner`, `pf-agt-tech-lead`, `pf-security-reviewer`, `pf-domain-reviewer`, and `pf-agt-architect` return it
   together with a `NEEDS INFORMATION` verdict. `pf-thinker` answers that question only, with the options, one recommendation,
   and what it could not verify; it does not widen the scope and it does not decide. The
   requester judges the answer as any other design. After two rounds without resolution,

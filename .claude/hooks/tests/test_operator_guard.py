@@ -23,7 +23,7 @@ def alias_table(monkeypatch):
 
 
 def run(monkeypatch, command, capsys=None, **extra):
-    payload = {"tool_input": {"command": command}, "agent_type": "pf-cloud-operator", **extra}
+    payload = {"tool_input": {"command": command}, "agent_type": "pf-agt-cloud-operator", **extra}
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", ROOT)
     return readonly_bash.main()
@@ -73,7 +73,7 @@ def test_unknown_alias_denies_before_asking(monkeypatch):
     assert run(monkeypatch, LINE, permission_mode="default") == 2
 
 
-@pytest.mark.parametrize("agent", ["pf-cloud-reader", "pf-reader", "pf-git", "general-purpose"])
+@pytest.mark.parametrize("agent", ["pf-cloud-reader", "pf-reader", "pf-agt-git", "general-purpose"])
 def test_other_agents_cannot_run_the_wrapper(monkeypatch, agent):
     payload = {"tool_input": {"command": LINE}, "agent_type": agent, "permission_mode": "default"}
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
@@ -85,7 +85,7 @@ def test_evaluate_passes_a_foreign_line():
     assert g.evaluate("ls", ROOT, "default") == ("pass", None)
 
 
-@pytest.mark.parametrize("agent", ["pf-tester", "pf-orchestrator", "pf-coder"])
+@pytest.mark.parametrize("agent", ["pf-agt-tester", "pf-agt-orchestrator", "pf-agt-coder"])
 def test_more_agent_types_cannot_run_the_wrapper_through_the_read_only_hook(monkeypatch, agent):
     payload = {"tool_input": {"command": LINE}, "agent_type": agent, "permission_mode": "default"}
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))

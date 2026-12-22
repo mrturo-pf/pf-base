@@ -1,7 +1,7 @@
 ---
-name: pf-orchestrator
+name: pf-agt-orchestrator
 description: |
-  PF pf-orchestrator agent for the PF ecosystem. Invoke when the PF task matches this role.
+  PF pf-agt-orchestrator agent for the PF ecosystem. Invoke when the PF task matches this role.
 tools: Read, Glob, Grep, Bash, Agent
 model: inherit
 permissionMode: default
@@ -9,5 +9,5 @@ permissionMode: default
 
 # Shared PF role
 
-Read `.agents/roles/pf-orchestrator.md` in full before acting.
+Read `.agents/roles/pf-agt-orchestrator.md` in full before acting.
 The shared file is the single source of truth for behavior and output.

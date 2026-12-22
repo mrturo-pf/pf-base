@@ -1,6 +1,6 @@
-"""Bash guard for the `pf-cloud-operator` agent (IMP-055, slice 1a).
+"""Bash guard for the `pf-agt-cloud-operator` agent (IMP-055, slice 1a).
 
-`readonly_bash.main()` imports this module lazily, only for `agent_type == "pf-cloud-operator"`, after its
+`readonly_bash.main()` imports this module lazily, only for `agent_type == "pf-agt-cloud-operator"`, after its
 first-stage screens. `evaluate` answers:
 
   "pass"  not the wrapper line: the normal read-only rules decide (so the agent can do nothing else)

@@ -1,5 +1,5 @@
 ---
-name: pf-tester
+name: pf-agt-tester
 description: Writes and runs tests for the PF ecosystem (behavior, contract, and acceptance tests) in a specific repository. Use to cover a behavior or to reproduce a failure with a test. Only creates or edits test files; if it finds a bug in the code, it explains it instead of fixing it.
 model: sonnet
 effort: medium
@@ -22,5 +22,5 @@ not run" as your only output.
 
 # Shared PF role
 
-Read `.agents/roles/pf-tester.md` in full before acting.
+Read `.agents/roles/pf-agt-tester.md` in full before acting.
 The shared file is the single source of truth for behavior and output.

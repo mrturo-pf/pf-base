@@ -6,7 +6,7 @@ a hook.
 ## Problem
 
 The `PreToolUse` hooks in `.claude/hooks/` decide each tool call from its text. They
-cannot see what a command does once it runs. The clearest case is `pf-tester`: a test that
+cannot see what a command does once it runs. The clearest case is `pf-agt-tester`: a test that
 executes is arbitrary code and can modify any file the process may write, and
 `tester_bash.py` cannot prevent it (see its docstring). The same gap exists for any allowed
 command that spawns a program (`make`, `uv run`, `npx`).
@@ -17,10 +17,10 @@ to let the agent finish when they differ.
 
 | Agent | Allowed change set |
 | --- | --- |
-| `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-tech-lead` | none |
-| `pf-product-owner` | none (it has no shell and no write tool, so this is a sanity check) |
-| `pf-tester` | files under the test directories only (`modules/*/tests/`, `modules/pf-svc-common/scripts/tests/`) |
-| `pf-coder` | the files listed in its brief, and never the guard files under `.claude/` |
+| `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-agt-tech-lead` | none |
+| `pf-agt-product-owner` | none (it has no shell and no write tool, so this is a sanity check) |
+| `pf-agt-tester` | files under the test directories only (`modules/*/tests/`, `modules/pf-svc-common/scripts/tests/`) |
+| `pf-agt-coder` | the files listed in its brief, and never the guard files under `.claude/` |
 
 ## What the official documentation says
 
@@ -40,7 +40,7 @@ Documented:
   context into the subagent but **cannot block** its creation.
 - `agent_id` is described as the "unique identifier for the subagent", and it is also
   present on the tool events (`PreToolUse`, `PostToolUse`) that fire inside the subagent.
-  `agent_type` is the agent's frontmatter `name` (for example `pf-coder`).
+  `agent_type` is the agent's frontmatter `name` (for example `pf-agt-coder`).
 - `SubagentStop` can keep the subagent working: `decision: "block"` with a `reason`, or
   exit code 2 with the reason on stderr. `stop_hook_active` is `true` when the agent is
   already continuing because of a stop hook, so a hook can avoid blocking forever.
@@ -80,8 +80,8 @@ The tree may already be dirty when the agent starts (a previous step left change
   file, not only the status letters. For each repository, record
   `git status --porcelain=v1 -z` plus `git hash-object` of each listed path (and the
   `HEAD` commit, so that a commit made by the agent is also detected).
-- **Attribution under parallelism.** The orchestrator rules (`.agents/roles/pf-orchestrator.md`) allow several `pf-reader` and
-  `pf-coder` runs at once on different repositories. A stop check for agent A would see
+- **Attribution under parallelism.** The orchestrator rules (`.agents/roles/pf-agt-orchestrator.md`) allow several `pf-reader` and
+  `pf-agt-coder` runs at once on different repositories. A stop check for agent A would see
   agent B's changes in B's repository as "changes outside A's scope".
 
 Three ways to capture the baseline:
@@ -107,10 +107,10 @@ globs from the brief. The `SubagentStop` hook loads the most recent record whose
 `agent_type` matches.
 
 - Pro: does not depend on undocumented ordering; the baseline provably predates the agent.
-  It also solves the scope problem for `pf-coder`, because the brief's file list is
+  It also solves the scope problem for `pf-agt-coder`, because the brief's file list is
   written by the one party that has it.
 - Con: relies on the main session doing it every time, and a record keyed by `agent_type`
-  is ambiguous when two agents of the same type run at once (two `pf-coder` runs on
+  is ambiguous when two agents of the same type run at once (two `pf-agt-coder` runs on
   different repositories). Restricting the comparison to the repositories named in the
   record reduces this, and serial runs remove it.
 - Con: `.claude/` is not writable by agents (`coder_guard.py`, `tests_only.py`), which is
@@ -134,9 +134,9 @@ moved `HEAD`).
    no private ignore list: a hidden allowance is how a check stops checking.
 2. Compare `changed` with the agent's allowed change set (table above).
 3. If there are violations:
-   - `pf-coder`: return `decision: "block"` with the list, so the agent can revert its own
-     stray edit by editing the file back, or the owner reverts it (`pf-coder` has no git writes).
-   - `pf-tester` and the read-only agents: they cannot repair a stray write (a tester may
+   - `pf-agt-coder`: return `decision: "block"` with the list, so the agent can revert its own
+     stray edit by editing the file back, or the owner reverts it (`pf-agt-coder` has no git writes).
+   - `pf-agt-tester` and the read-only agents: they cannot repair a stray write (a tester may
      not edit production code and a reader has no write tool), so blocking would only
      loop. Block once; on the next `SubagentStop` (`stop_hook_active` is `true`), let the
      agent stop and instead write the violation to a report file and return a
@@ -148,7 +148,7 @@ moved `HEAD`).
 
 ## Parallelism rule that makes the check sound
 
-The check is exact only when the changes it sees belong to one agent. The orchestrator rules (`.agents/roles/pf-orchestrator.md`) already forbid two agents on the same repository at once. Add one more
+The check is exact only when the changes it sees belong to one agent. The orchestrator rules (`.agents/roles/pf-agt-orchestrator.md`) already forbid two agents on the same repository at once. Add one more
 constraint when this is implemented: a read-only agent that runs in parallel with a
 mutating agent has an **inconclusive** result for any repository the mutating agent also
 touched, because the two change sets cannot be separated. The hook records the set of

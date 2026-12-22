@@ -10,13 +10,13 @@ CLAUDE = ROOT / ".claude" / "agents"
 ROLES = ROOT / ".agents" / "roles"
 WIBEY = ROOT / ".wibey" / "agents"
 EXPECTED = {
-    "pf-reader", "pf-thinker", "pf-product-owner", "pf-tech-lead",
-    "pf-tester", "pf-coder", "pf-reviewer", "pf-orchestrator",
-    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer", "pf-cloud-reader",
-    "pf-git", "pf-cloud-operator",
+    "pf-reader", "pf-thinker", "pf-agt-product-owner", "pf-agt-tech-lead",
+    "pf-agt-tester", "pf-agt-coder", "pf-reviewer", "pf-agt-orchestrator",
+    "pf-security-reviewer", "pf-agt-architect", "pf-domain-reviewer", "pf-cloud-reader",
+    "pf-agt-git", "pf-agt-cloud-operator",
 }
 # No Code Puppy adapter: its runtime has no hook to enforce the wrapper-only rule (IMP-053).
-CLAUDE_ONLY = {"pf-cloud-reader", "pf-git", "pf-cloud-operator"}
+CLAUDE_ONLY = {"pf-cloud-reader", "pf-agt-git", "pf-agt-cloud-operator"}
 
 # Claude-only fail-closed sandbox probes (text taken verbatim from the pre-refactor
 # adapters at HEAD). Never added to canonical roles or to the Code Puppy adapters.
@@ -28,39 +28,39 @@ _READONLY_PROBE = (
 CLAUDE_PROBES = {
     "pf-reader": _READONLY_PROBE,
     "pf-thinker": _READONLY_PROBE,
-    "pf-tech-lead": _READONLY_PROBE,
+    "pf-agt-tech-lead": _READONLY_PROBE,
     "pf-reviewer": _READONLY_PROBE,
     "pf-security-reviewer": _READONLY_PROBE,
-    "pf-architect": _READONLY_PROBE,
+    "pf-agt-architect": _READONLY_PROBE,
     "pf-domain-reviewer": _READONLY_PROBE,
     "pf-cloud-reader": _READONLY_PROBE,
-    "pf-git": (
+    "pf-agt-git": (
         "Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by the git\n"
         "hook. If it is not rejected, stop immediately and report \"SANDBOX INACTIVE: git hook did\n"
         "not run\" as your only output."
     ),
-    "pf-cloud-operator": (
+    "pf-agt-cloud-operator": (
         "Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by the operator\n"
         "hook. If it is not rejected, stop immediately and report \"SANDBOX INACTIVE: operator hook did\n"
         "not run\" as your only output."
     ),
-    "pf-orchestrator": _READONLY_PROBE + (
+    "pf-agt-orchestrator": _READONLY_PROBE + (
         " Also stop if the session was not started\n"
         "from the workspace root (`pf/`): project agents and hook paths resolve from there."
     ),
-    "pf-tester": (
+    "pf-agt-tester": (
         "Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by the tester\n"
         "hook. If it is not rejected, stop immediately and report \"SANDBOX INACTIVE: tester hook did\n"
         "not run\" as your only output."
     ),
-    "pf-coder": (
+    "pf-agt-coder": (
         "Before anything else, run `gh --version`. It must be rejected by the coder hook: an error\n"
         "such as `coder_guard: gh is not allowed` means the sandbox is ACTIVE, so continue. Only if\n"
         "the command runs and prints a version, stop immediately and report \"SANDBOX INACTIVE:\n"
         "coder hook did not run\" as your only output."
     ),
-}  # pf-product-owner has no shell and had no probe.
-assert set(CLAUDE_PROBES) == EXPECTED - {"pf-product-owner"}, "probe roster drifted"
+}  # pf-agt-product-owner has no shell and had no probe.
+assert set(CLAUDE_PROBES) == EXPECTED - {"pf-agt-product-owner"}, "probe roster drifted"
 
 
 def frontmatter(path: Path) -> str:

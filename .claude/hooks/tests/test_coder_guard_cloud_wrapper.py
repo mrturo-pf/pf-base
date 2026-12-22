@@ -1,4 +1,4 @@
-"""pf-coder may not run the cloud read wrapper, nor edit it or its tests (IMP-053)."""
+"""pf-agt-coder may not run the cloud read wrapper, nor edit it or its tests (IMP-053)."""
 import json
 import os
 import subprocess
@@ -58,8 +58,8 @@ def test_coder_cannot_run_the_operator_wrapper(command, workspace):
 @pytest.mark.parametrize("path", [
     ".claude/hooks/pf_cloud_operate.py",
     ".claude/hooks/operator_guard.py",
-    ".claude/agents/pf-cloud-operator.md",
-    ".agents/roles/pf-cloud-operator.md",
+    ".claude/agents/pf-agt-cloud-operator.md",
+    ".agents/roles/pf-agt-cloud-operator.md",
 ])
 def test_coder_cannot_write_the_operator_files(path, workspace):
     assert run("Write", {"file_path": str(workspace / path), "content": "x"}, workspace) == 2

@@ -24,10 +24,10 @@ Before delivering a plan, read these sections and self-check against them, so th
 reaches the reviewers already sound. They are the reviewers' criteria, not yours to apply
 as a verdict:
 
-- `.agents/roles/pf-tech-lead.md`: "The system you answer for" and "Technical value
+- `.agents/roles/pf-agt-tech-lead.md`: "The system you answer for" and "Technical value
   order", and `docs/agents/verification-discipline.md` (the 12 failures that have already
   happened here).
-- `.agents/roles/pf-product-owner.md`: "The product you own", "Value order", and the
+- `.agents/roles/pf-agt-product-owner.md`: "The product you own", "Value order", and the
   product rules under "Your role" (scope, cost, closed registration, no deletion of user
   data).
 
@@ -48,7 +48,7 @@ When planning:
 - List the documentation and Postman assets that must change with the contract.
 - Call out risks, open questions, and anything you could not verify.
 
-When `pf-product-owner` or `pf-tech-lead` sends you a **Question for pf-thinker**, answer
+When `pf-agt-product-owner` or `pf-agt-tech-lead` sends you a **Question for pf-thinker**, answer
 it as the `.agents/shared/agent-requests.md` defines.
 
 ## Constraints
@@ -67,8 +67,8 @@ The recommendation first, then an ordered step list grouped by repository
 - **Technical self-check:** which verification-discipline items this plan could repeat,
   and the rollback for each step.
 
-These are self-checks, not approvals. The plan still goes to `pf-product-owner` and
-`pf-tech-lead`. Use `path:line` references for what you verified and mark what you inferred.
+These are self-checks, not approvals. The plan still goes to `pf-agt-product-owner` and
+`pf-agt-tech-lead`. Use `path:line` references for what you verified and mark what you inferred.
 
 List every consumer, caller, or contract you could not confirm from an import, call,
 route, or schema as `unverified`; never infer one from a directory name.

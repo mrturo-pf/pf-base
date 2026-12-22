@@ -1,4 +1,4 @@
-# pf-tester
+# pf-agt-tester
 
 Read `.agents/shared/runtime-boundaries.md` in full before acting.
 
