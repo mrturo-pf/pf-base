@@ -59,10 +59,15 @@ import readonly_bash  # noqa: E402
 
 ROOT = HOOKS.parent.parent
 ROLES = ROOT / ".agents" / "roles"
-# Phase 1 renames these eight (`pf-<suffix>` -> `pf-agt-<suffix>`); phase 2 appends the other six.
+# Phase 1 renames these eight (`pf-<suffix>` -> `pf-agt-<suffix>`); phase 2 renames the other six (map below).
 PHASE1_SUFFIXES = ["orchestrator", "architect", "product-owner", "tech-lead", "tester", "coder", "git", "cloud-operator"]
-OLD_NAMES = [f"pf-{s}" for s in PHASE1_SUFFIXES]
-NEW_NAMES = [f"pf-agt-{s}" for s in PHASE1_SUFFIXES]
+# Phase 2 (old suffix -> new suffix); the old names are built so the old-name search stays clean.
+PHASE2_SUFFIXES = {
+    "reviewer": "diff-reviewer", "security-reviewer": "sec-reviewer", "domain-reviewer": "finance-reviewer",
+    "reader": "code-explorer", "cloud-reader": "cloud-auditor", "thinker": "planner",
+}
+OLD_NAMES = [f"pf-{s}" for s in PHASE1_SUFFIXES] + [f"pf-{s}" for s in PHASE2_SUFFIXES]
+NEW_NAMES = [f"pf-agt-{s}" for s in PHASE1_SUFFIXES] + [f"pf-agt-{s}" for s in PHASE2_SUFFIXES.values()]
 
 
 def _sync_agents():
@@ -127,7 +132,7 @@ def test_orchestrator_agent_list_is_the_roster_minus_itself():
     assert listed == roster() - set(orchestrators)
 
 
-def test_phase1_agents_use_the_new_names():
+def test_all_agents_use_the_new_names():
     present = roster()
     assert set(NEW_NAMES) <= present, f"missing new names: {sorted(set(NEW_NAMES) - present)}"
     assert not set(OLD_NAMES) & present, f"old names still in the roster: {sorted(set(OLD_NAMES) & present)}"
@@ -160,6 +165,13 @@ def test_operator_wrapper_line_is_blocked_for_old_name_and_variants(monkeypatch,
     line = f"python3 -I {ROOT.resolve()}/.claude/hooks/pf_cloud_operate.py pause daily"
     assert _payload(monkeypatch, line, agent, permission_mode="default") == 2, "expected a block, not ask"
     assert "permissionDecision" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("agent", ["pf-" + "cloud-reader", "pf-agt-cloud-auditor-2", "PF-AGT-CLOUD-AUDITOR"])
+def test_cloud_wrapper_line_is_blocked_for_old_name_and_variants(monkeypatch, agent):
+    line = f"python3 -I {ROOT.resolve()}/{readonly_bash.WRAPPER} scheduler-jobs-list"
+    assert _payload(monkeypatch, line, readonly_bash.CLOUD_READER) == 0, "the real agent must still be allowed"
+    assert _payload(monkeypatch, line, agent) == 2, f"{agent} may not run the wrapper"
 
 
 @pytest.mark.parametrize("name", ["pf-agt-git", "pf-agt-cloud-operator"])

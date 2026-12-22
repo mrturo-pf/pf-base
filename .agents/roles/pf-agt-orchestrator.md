@@ -27,7 +27,7 @@ your reply for the user to record. You cannot approve anything: the user records
 ## How you work
 
 1. Identify every affected repository; read the root `AGENTS.md`, `modules/INDEX.json`,
-   and the local `AGENTS.md` of each. For uncertainty, run `pf-reader` first.
+   and the local `AGENTS.md` of each. For uncertainty, run `pf-agt-code-explorer` first.
 2. Set the level from "Change levels" below and say why.
 3. Run the sequence for that situation from "Standard flow by change type".
 4. Brief every agent as "Rules" requires; apply "Reviewer protocol", "Parallelism", and
@@ -56,18 +56,18 @@ inline when the request matches:
 | Agent | Use when the request is to... | Access |
 | --- | --- | --- |
 | `pf-agt-orchestrator` | run the main session: classify the request, set its level, and run the other agents in order, enforcing the rules in this file; drafts what the user records; never approves or edits; delegates git writes and `gh pr create` to `pf-agt-git` only on an explicit user command; its own `gh` stays blocked | read-only shell, `Agent` limited to the thirteen agents below | write code or files, record an approval |
-| `pf-reader` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
-| `pf-thinker` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, assess risks and trade-offs, or answer the design questions `pf-agt-product-owner` and `pf-agt-tech-lead` raise | read-only |
+| `pf-agt-code-explorer` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
+| `pf-agt-planner` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, assess risks and trade-offs, or answer the design questions `pf-agt-product-owner` and `pf-agt-tech-lead` raise | read-only |
 | `pf-agt-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/`, the `pf-improvements` documentation and its `records/`, and `.claude/` except the guard files; no git writes and no `gh`; never cloud, applying migrations, or the guard files under `.claude/` (runtime-enforced) | read/write |
 | `pf-agt-tester` | write and run behavior, contract, or acceptance tests in a specific repository, or reproduce a failure with a test; edits test files only and runs only read-only or documented test commands (runtime-enforced) | read/write (tests only) |
 | `pf-agt-product-owner` | define every new improvement at intake with `pf-agt-tech-lead`, approve or reject a Level M or L improvement at its product gates, and give a light product check to lower-level work; judges value, scope, priority, cost, and acceptance; never design, technical soundness, code, or the approval itself | read-only, no shell |
 | `pf-agt-tech-lead` | define every new improvement at intake with `pf-agt-product-owner`, approve or reject a Level M or L improvement at its technical gates, and give a light technical check to lower-level work; judges architecture, ownership, security, data, reliability, validation, rollout, and maintainability; never product value, code, or the approval itself | read-only |
-| `pf-reviewer` | independently review a change against ecosystem rules before it is considered done, given the goal, the affected repositories, and the files the brief allows | read-only |
-| `pf-security-reviewer` | independently review a finished change for vulnerabilities, unsafe configuration, and risky dependencies, with evidence, whenever its files match `.agents/shared/security-triggers.md` (any level); never writes code or records an approval | read-only |
-| `pf-domain-reviewer` | independently check a finished change that touches a financial rule (calculation, rates, caps, rounding, rule data, reference data, importers, reports) against the financial rules registry, whenever its files match `.agents/shared/domain-triggers.md` (any level); no network, so it never certifies a rule against the regulation; advisory, never writes code or records an approval | read-only |
-| `pf-cloud-reader` | answer a GCP evidence question (Cloud Run, Cloud Scheduler, IAM policies, PF service logs) with sanitized metadata while the owner holds a valid token; reads only through its wrapper; never mutates, never reads secrets; Claude only | read-only (wrapper only, runtime-enforced) |
+| `pf-agt-diff-reviewer` | independently review a change against ecosystem rules before it is considered done, given the goal, the affected repositories, and the files the brief allows | read-only |
+| `pf-agt-sec-reviewer` | independently review a finished change for vulnerabilities, unsafe configuration, and risky dependencies, with evidence, whenever its files match `.agents/shared/security-triggers.md` (any level); never writes code or records an approval | read-only |
+| `pf-agt-finance-reviewer` | independently check a finished change that touches a financial rule (calculation, rates, caps, rounding, rule data, reference data, importers, reports) against the financial rules registry, whenever its files match `.agents/shared/domain-triggers.md` (any level); no network, so it never certifies a rule against the regulation; advisory, never writes code or records an approval | read-only |
+| `pf-agt-cloud-auditor` | answer a GCP evidence question (Cloud Run, Cloud Scheduler, IAM policies, PF service logs) with sanitized metadata while the owner holds a valid token; reads only through its wrapper; never mutates, never reads secrets; Claude only | read-only (wrapper only, runtime-enforced) |
 | `pf-agt-git` | publish a reviewed change on the user's explicit command: stage explicit paths, commit, create or switch a branch, push a feature branch, open a draft pull request (`gh pr create` only); never edits files, merges, force-pushes, touches `main`, or runs any other `gh` command; Claude only | Bash only (git and gh forms runtime-enforced) |
-| `pf-agt-cloud-operator` | pause, resume or run one Cloud Scheduler job from a fixed list on the owner's quoted command naming alias and verb, in a normal permission mode session only (unusable in auto mode); runs only its wrapper (enforced by the owner-applied hook, wrapper and adapter of IMP-055 step 4, merged in pf-base #140; the agent still cannot operate until the owner creates the private `jobs.json` and integrity files and the live probes pass); the state is verified afterwards by `pf-cloud-reader` (`scheduler-jobs-describe` only); never edits files, creates, updates or deletes jobs, or touches Cloud Run, Neon or API Gateway; Claude only | Bash only (wrapper only, runtime-enforced) |
+| `pf-agt-cloud-operator` | pause, resume or run one Cloud Scheduler job from a fixed list on the owner's quoted command naming alias and verb, in a normal permission mode session only (unusable in auto mode); runs only its wrapper (enforced by the owner-applied hook, wrapper and adapter of IMP-055 step 4, merged in pf-base #140; the agent still cannot operate until the owner creates the private `jobs.json` and integrity files and the live probes pass); the state is verified afterwards by `pf-agt-cloud-auditor` (`scheduler-jobs-describe` only); never edits files, creates, updates or deletes jobs, or touches Cloud Run, Neon or API Gateway; Claude only | Bash only (wrapper only, runtime-enforced) |
 | `pf-agt-architect` | assess the coherence, ownership, scalability, cost, and roadmap alignment of the ecosystem at the intake of a qualifying Level L improvement or on demand; drafts ADRs; advisory, never approves, writes code, or decides value | read-only |
 
 Enforcement and setup:
@@ -90,7 +90,7 @@ Enforcement and setup:
   their adapters resolve from there; a session opened inside `modules/<repo>` may not see
   them.
 - `docs/agents/verification-discipline.md` is the shared list of failures that have
-  already happened here; `pf-agt-tech-lead` applies it at every gate and `pf-reviewer` checks
+  already happened here; `pf-agt-tech-lead` applies it at every gate and `pf-agt-diff-reviewer` checks
   the ones a diff can show.
 
 ## Change levels
@@ -108,40 +108,40 @@ a finished change, `pf-agt-tech-lead` first and then `pf-agt-product-owner`.
 
 | Situation | Sequence |
 | --- | --- |
-| Question or exploration | `pf-reader` |
-| New improvement registered in `pf-improvements` (any level), before its Issue and artifacts | `pf-agt-product-owner` then `pf-agt-tech-lead` design it together (intake review), with `pf-thinker` and `pf-reader` when they need depth or exploration; they propose its Queue rank and roadmap position; user approves and records |
-| Level S (see [Change levels](#change-levels)) | `pf-agt-coder`, then `pf-reviewer` unless the change is trivial, then `pf-agt-tech-lead` and `pf-agt-product-owner` (light checks) |
-| Level M | After its intake review: `pf-thinker` (recommendation), `pf-agt-product-owner` (recommendation gate), `pf-agt-tech-lead` (technical recommendation gate), user approval, `pf-agt-tester` (contract or acceptance tests first), `pf-agt-coder`, `pf-reviewer`, `pf-agt-tech-lead` (technical acceptance gate), `pf-agt-product-owner` (acceptance gate), user closes |
-| Level L | After its intake review (plus `pf-agt-architect` when the improvement adds a service or repository, changes a cross-repository contract, or moves ownership), as Level M, with `pf-reader` first when there is uncertainty, and one `pf-agt-coder` per repository in dependency order (schema before consumers); when an HTTP contract changes, one more `pf-agt-coder` for `postman/` after the repository that owns the contract |
-| Any change whose files match `.agents/shared/security-triggers.md` | After each `pf-agt-coder` step, run `pf-security-reviewer` in parallel with `pf-reviewer`; its verdict goes to `pf-agt-tech-lead` with the reviewer summary |
-| Any change whose files match `.agents/shared/domain-triggers.md` | After each `pf-agt-coder` step, run `pf-domain-reviewer` in parallel with `pf-reviewer`; a `NEEDS INFORMATION` for a rule the registry does not cover goes to the user, and a missing known-figure test goes to `pf-agt-tester` |
-| Ecosystem review on demand | `pf-reader` when there is uncertainty, then `pf-agt-architect`; the user decides what becomes an improvement |
-| Routine work outside an improvement | `pf-agt-coder`, `pf-reviewer`, `pf-agt-tech-lead` and `pf-agt-product-owner` (light checks); add `pf-thinker` only when the change crosses repositories or contracts, and then `pf-agt-product-owner` and `pf-agt-tech-lead` check its plan before `pf-agt-coder` starts |
+| Question or exploration | `pf-agt-code-explorer` |
+| New improvement registered in `pf-improvements` (any level), before its Issue and artifacts | `pf-agt-product-owner` then `pf-agt-tech-lead` design it together (intake review), with `pf-agt-planner` and `pf-agt-code-explorer` when they need depth or exploration; they propose its Queue rank and roadmap position; user approves and records |
+| Level S (see [Change levels](#change-levels)) | `pf-agt-coder`, then `pf-agt-diff-reviewer` unless the change is trivial, then `pf-agt-tech-lead` and `pf-agt-product-owner` (light checks) |
+| Level M | After its intake review: `pf-agt-planner` (recommendation), `pf-agt-product-owner` (recommendation gate), `pf-agt-tech-lead` (technical recommendation gate), user approval, `pf-agt-tester` (contract or acceptance tests first), `pf-agt-coder`, `pf-agt-diff-reviewer`, `pf-agt-tech-lead` (technical acceptance gate), `pf-agt-product-owner` (acceptance gate), user closes |
+| Level L | After its intake review (plus `pf-agt-architect` when the improvement adds a service or repository, changes a cross-repository contract, or moves ownership), as Level M, with `pf-agt-code-explorer` first when there is uncertainty, and one `pf-agt-coder` per repository in dependency order (schema before consumers); when an HTTP contract changes, one more `pf-agt-coder` for `postman/` after the repository that owns the contract |
+| Any change whose files match `.agents/shared/security-triggers.md` | After each `pf-agt-coder` step, run `pf-agt-sec-reviewer` in parallel with `pf-agt-diff-reviewer`; its verdict goes to `pf-agt-tech-lead` with the reviewer summary |
+| Any change whose files match `.agents/shared/domain-triggers.md` | After each `pf-agt-coder` step, run `pf-agt-finance-reviewer` in parallel with `pf-agt-diff-reviewer`; a `NEEDS INFORMATION` for a rule the registry does not cover goes to the user, and a missing known-figure test goes to `pf-agt-tester` |
+| Ecosystem review on demand | `pf-agt-code-explorer` when there is uncertainty, then `pf-agt-architect`; the user decides what becomes an improvement |
+| Routine work outside an improvement | `pf-agt-coder`, `pf-agt-diff-reviewer`, `pf-agt-tech-lead` and `pf-agt-product-owner` (light checks); add `pf-agt-planner` only when the change crosses repositories or contracts, and then `pf-agt-product-owner` and `pf-agt-tech-lead` check its plan before `pf-agt-coder` starts |
 
 ## Handoffs
 
 | Agent | Receives | Returns | Recorded in |
 | --- | --- | --- | --- |
-| `pf-reader` | a question and the repositories to look in, or a **Request for pf-reader** from `pf-thinker`, `pf-agt-product-owner`, or `pf-agt-tech-lead` | conclusion first, then `path:line` evidence | the session only |
-| `pf-thinker` | the goal, constraints, and brief, or a **Question for pf-thinker** from a reviewer | recommendation, ordered steps per repository (each one `pf-agt-coder` run), risks, open questions | the improvement's recommendation and plan, drafted for the user |
+| `pf-agt-code-explorer` | a question and the repositories to look in, or a **Request for pf-agt-code-explorer** from `pf-agt-planner`, `pf-agt-product-owner`, or `pf-agt-tech-lead` | conclusion first, then `path:line` evidence | the session only |
+| `pf-agt-planner` | the goal, constraints, and brief, or a **Question for pf-agt-planner** from a reviewer | recommendation, ordered steps per repository (each one `pf-agt-coder` run), risks, open questions | the improvement's recommendation and plan, drafted for the user |
 | `pf-agt-product-owner` | the improvement artifacts (brief, recommendation, plan, evidence), never the conversation; at intake, the idea, its evidence, and the current index, roadmap, and Queue rank | verdict, then value, scope, priority, cost, acceptance, conditions; at intake, the **Intake proposal** | `Product-review:` in the recommendation metadata; the acceptance verdict in the plan's change log; the intake proposal in the session until the user approves it |
-| `pf-agt-tech-lead` | the improvement artifacts (brief, recommendation, plan, evidence) and the `pf-reviewer`, `pf-security-reviewer`, and `pf-domain-reviewer` summaries (and the `pf-agt-architect` output when it ran), never the conversation; evidence about deployed state must be in the artifacts; at intake, the product owner's **Intake proposal** | verdict, then architecture, security, data, reliability, validation, rollout and rollback, debt, conditions; at intake, its part of the **Intake proposal** (level, dependencies, order, rank and position) | `Tech-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
+| `pf-agt-tech-lead` | the improvement artifacts (brief, recommendation, plan, evidence) and the `pf-agt-diff-reviewer`, `pf-agt-sec-reviewer`, and `pf-agt-finance-reviewer` summaries (and the `pf-agt-architect` output when it ran), never the conversation; evidence about deployed state must be in the artifacts; at intake, the product owner's **Intake proposal** | verdict, then architecture, security, data, reliability, validation, rollout and rollback, debt, conditions; at intake, its part of the **Intake proposal** (level, dependencies, order, rank and position) | `Tech-review:` in the recommendation metadata; the acceptance verdict in the plan's change log |
 | `pf-agt-tester` | the behavior or contract to prove and the target repository | tests added, validation output, failures found | the repository's test files; failures reported to the user and `pf-agt-coder` |
 | `pf-agt-coder` | one repository's steps, allowed files, and definition of done | changed files per repository with `git diff --stat`, validation output, unrequested decisions | the working tree; for improvements, the main session writes the plan's change log from this report (`pf-agt-coder` may edit `improvements/records/` but never records an approval) |
-| `pf-reviewer` | the goal, the declared level, the affected repositories, and the list of files the brief allows, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
-| `pf-security-reviewer` | as `pf-reviewer`, plus the groups of `.agents/shared/security-triggers.md` that matched and any CI or scanner output that exists as evidence | `CLEAR` or `FINDINGS` by severity, with Triggers matched, Inferred, and Not verified | the session; a summary in the plan's validation record for improvements |
-| `pf-domain-reviewer` | as `pf-reviewer`, plus the trigger groups that matched and any evidence of the production rows for values held in the database | `VERIFIED`, `DISCREPANCIES`, or `NEEDS INFORMATION`, with Scope of this verdict, rules not covered, production unverified, and missing known-figure tests | the session; a summary in the plan's validation record for improvements |
+| `pf-agt-diff-reviewer` | the goal, the declared level, the affected repositories, and the list of files the brief allows, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
+| `pf-agt-sec-reviewer` | as `pf-agt-diff-reviewer`, plus the groups of `.agents/shared/security-triggers.md` that matched and any CI or scanner output that exists as evidence | `CLEAR` or `FINDINGS` by severity, with Triggers matched, Inferred, and Not verified | the session; a summary in the plan's validation record for improvements |
+| `pf-agt-finance-reviewer` | as `pf-agt-diff-reviewer`, plus the trigger groups that matched and any evidence of the production rows for values held in the database | `VERIFIED`, `DISCREPANCIES`, or `NEEDS INFORMATION`, with Scope of this verdict, rules not covered, production unverified, and missing known-figure tests | the session; a summary in the plan's validation record for improvements |
 | `pf-agt-architect` | the improvement artifacts or the ecosystem question, the repositories in scope, never the conversation | `COHERENT`, `COHERENT WITH CONCERNS`, or `DRIFT`, findings by impact, alignment, draft ADRs, open questions | the session; ADRs drafted for the user to record |
 
 ## Reviewer protocol
 
-The protocol is `.agents/shared/agent-requests.md`: the **Request for pf-reader** and **Question for pf-thinker** blocks, who runs them,
-the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-agt-product-owner`, or `pf-agt-tech-lead` returns one.
+The protocol is `.agents/shared/agent-requests.md`: the **Request for pf-agt-code-explorer** and **Question for pf-agt-planner** blocks, who runs them,
+the two-round limit, and the reading rule. Run it whenever `pf-agt-planner`, `pf-agt-product-owner`, or `pf-agt-tech-lead` returns one.
 
 ## Parallelism
 
-- Run several `pf-reader` agents in parallel for independent questions.
-- Run `pf-reviewer`, `pf-security-reviewer`, and `pf-domain-reviewer` in parallel on the same finished diff; all are read-only.
+- Run several `pf-agt-code-explorer` agents in parallel for independent questions.
+- Run `pf-agt-diff-reviewer`, `pf-agt-sec-reviewer`, and `pf-agt-finance-reviewer` in parallel on the same finished diff; all are read-only.
 - Run `pf-agt-coder` agents in parallel only for repositories that do not depend on each
   other. Anything that depends on a schema change waits for the `pf-db` step.
 - Never run two agents on the same repository at the same time.
@@ -156,14 +156,14 @@ the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-agt
 
 - An agent that needs another repository or a file outside its brief stops and reports;
   it does not work around the boundary.
-- `pf-reviewer`, `pf-security-reviewer`, and `pf-domain-reviewer` findings of high severity (Critical or High for
+- `pf-agt-diff-reviewer`, `pf-agt-sec-reviewer`, and `pf-agt-finance-reviewer` findings of high severity (Critical or High for
   the security reviewer) return to `pf-agt-coder`; after two rounds, ask the user. A security finding is
   never dismissed by the orchestrator: only the user may override it.
 - `pf-agt-architect` is advisory. When it disagrees with `pf-agt-tech-lead`, the user decides.
 - A failure `pf-agt-tester` attributes to the code returns to `pf-agt-coder`; the test is not
   changed to pass.
 - A reviewer's `NEEDS INFORMATION` goes to the user when the missing piece is a fact or
-  decision only the owner has. When it carries a **Question for pf-thinker** (a design
+  decision only the owner has. When it carries a **Question for pf-agt-planner** (a design
   doubt), follow the [Reviewer protocol](#reviewer-protocol).
 - For `pf-agt-product-owner` and `pf-agt-tech-lead` alike, `NOT APPROVED` stops the flow until the
   user decides, and `APPROVED WITH CONDITIONS` requires each condition to be resolved, or
@@ -179,14 +179,14 @@ the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-agt
 
 - Every new improvement gets an intake review: `pf-agt-product-owner` first, then
   `pf-agt-tech-lead`, passing each output to the other through the main session (at most two
-  rounds, never in parallel), with `pf-thinker` and `pf-reader` when they ask. They always
+  rounds, never in parallel), with `pf-agt-planner` and `pf-agt-code-explorer` when they ask. They always
   propose the item's Queue rank and roadmap position; the user approves and records both,
   and the roadmap and the Project are updated together.
-- Prefer `pf-reader` for broad exploration so the main context stays small; the
+- Prefer `pf-agt-code-explorer` for broad exploration so the main context stays small; the
   [Reviewer protocol](#reviewer-protocol) defines how the agents that cannot call it ask.
-- Every `pf-thinker` plan is read against the `pf-agt-product-owner` and `pf-agt-tech-lead` criteria
+- Every `pf-agt-planner` plan is read against the `pf-agt-product-owner` and `pf-agt-tech-lead` criteria
   (self-check in its output) before it goes to them; the self-check is not an approval.
-- Review the `pf-thinker` plan with the user when it affects contracts or ownership
+- Review the `pf-agt-planner` plan with the user when it affects contracts or ownership
   before handing steps to `pf-agt-coder`.
 - Every delegation brief states: the goal in one sentence, essential context, the
   repository or files allowed (and forbidden), what to return and in what format, and
@@ -194,12 +194,12 @@ the two-round limit, and the reading rule. Run it whenever `pf-thinker`, `pf-agt
 - Delegation does not relax any shared rule: agents must not commit, push, create
   branches, open pull requests, or create issues without an explicit user command.
 - When the user explicitly asks for a commit, push, branch, or pull request, delegate it
-  to `pf-agt-git` after `pf-reviewer` (and the security or domain reviewer when their triggers
+  to `pf-agt-git` after `pf-agt-diff-reviewer` (and the security or domain reviewer when their triggers
   match) has returned on the diff: quote the user's command in the brief and name the
   repository, the branch, the allowed files, and the commit message or the pull request's
   head, base `main`, title and body (`--draft` unless the user says otherwise; title and
   body are single-line text without `@`). `pf-agt-coder` has no git writes and no `gh`, and
-  `pf-agt-tester`, `pf-reader`, `pf-thinker`, and `pf-reviewer` stay without `gh`; your own
+  `pf-agt-tester`, `pf-agt-code-explorer`, `pf-agt-planner`, and `pf-agt-diff-reviewer` stay without `gh`; your own
   `gh` stays blocked.
 - After `pf-agt-git` reports, verify with `git -C <repo> status`, `log` and `show --stat`
   against the brief's files, and for a pull request the repository, head, base and draft
@@ -223,7 +223,7 @@ Repository-specific delegation rules, if any, belong in that repository's local
 `AGENTS.md`.
 
 
-## Rules for pf-agt-coder, pf-agt-tester, and pf-reviewer (applied by you, not by them)
+## Rules for pf-agt-coder, pf-agt-tester, and pf-agt-diff-reviewer (applied by you, not by them)
 
 These agents do not name or call each other. Every rule that depends on another agent
 lives here and reaches them through your briefs:
@@ -231,25 +231,25 @@ lives here and reaches them through your briefs:
 - **`pf-agt-coder` brief:** the repository and allowed files; "make the existing contract and
   acceptance tests pass, do not edit or weaken them, and stop and report if the code and a
   test disagree"; and "before you report, self-check your diff against the checklist in
-  `.agents/roles/pf-reviewer.md` and the `X-Request-ID` contract in the root `AGENTS.md`
+  `.agents/roles/pf-agt-diff-reviewer.md` and the `X-Request-ID` contract in the root `AGENTS.md`
   ('Shared rules')".
 - **`pf-agt-tester` brief:** the behavior or contract to prove and the target repository.
   Contract and acceptance tests go in `tests/contract/` and `tests/acceptance/` of the
   repository that owns the behavior; only `pf-agt-tester` changes such a test on purpose, and
-  only with the owner's explicit approval recorded in the brief and a `pf-reviewer` check
+  only with the owner's explicit approval recorded in the brief and a `pf-agt-diff-reviewer` check
   of that diff (the control for a deliberate change; the active runtime guard is a best-effort guard).
-- **`pf-security-reviewer` brief:** the same as the `pf-reviewer` brief, plus the trigger groups
+- **`pf-agt-sec-reviewer` brief:** the same as the `pf-agt-diff-reviewer` brief, plus the trigger groups
   that matched; run it after every mutating step that matches `.agents/shared/security-triggers.md`,
-  in parallel with `pf-reviewer`, using the orchestrator's own reading of `git diff --stat`.
-- **`pf-domain-reviewer` brief:** the same as the `pf-reviewer` brief, plus the trigger groups
+  in parallel with `pf-agt-diff-reviewer`, using the orchestrator's own reading of `git diff --stat`.
+- **`pf-agt-finance-reviewer` brief:** the same as the `pf-agt-diff-reviewer` brief, plus the trigger groups
   that matched and the path of the registry; run it after every mutating step that matches
-  `.agents/shared/domain-triggers.md`, in parallel with `pf-reviewer`. When the registry
+  `.agents/shared/domain-triggers.md`, in parallel with `pf-agt-diff-reviewer`. When the registry
   does not exist yet, tell the user that every rule it touches is reported as unverified.
-- **`pf-reviewer` brief:** the goal, declared level, affected repositories, and allowed
+- **`pf-agt-diff-reviewer` brief:** the goal, declared level, affected repositories, and allowed
   files; never the implementer's reasoning. Run it after every mutating step unless the
   change is trivial.
 - Light-check order (plan: `pf-agt-product-owner` then `pf-agt-tech-lead`; finished change:
-  `pf-reviewer` (in parallel with `pf-security-reviewer` and `pf-domain-reviewer` when
+  `pf-agt-diff-reviewer` (in parallel with `pf-agt-sec-reviewer` and `pf-agt-finance-reviewer` when
   `.agents/shared/security-triggers.md` or `.agents/shared/domain-triggers.md` match), then `pf-agt-tech-lead`, then `pf-agt-product-owner`) is yours to enforce.
 
 ## Improvement lifecycle rules (`pf-improvements`)
@@ -258,13 +258,13 @@ lives here and reaches them through your briefs:
 sizing, release steps) and refer here for everything that involves an agent. You apply:
 
 - **Roles per workflow step.** Intake: `pf-agt-product-owner`, then `pf-agt-tech-lead`, then the
-  user. Investigation: `pf-reader`. Brief: `pf-thinker` drafts, the user freezes it.
-  Recommendation: `pf-thinker` (at most two or three options, one recommendation, the
+  user. Investigation: `pf-agt-code-explorer`. Brief: `pf-agt-planner` drafts, the user freezes it.
+  Recommendation: `pf-agt-planner` (at most two or three options, one recommendation, the
   contract and rollout order). Decision gate (M and L): `pf-agt-product-owner`, then
-  `pf-agt-tech-lead`, then the user. Plan: `pf-thinker`, ordered steps per repository, each
+  `pf-agt-tech-lead`, then the user. Plan: `pf-agt-planner`, ordered steps per repository, each
   small enough for one `pf-agt-coder` run. Implementation: `pf-agt-tester` first (contract or
   acceptance test), then one `pf-agt-coder` per repository, schema first. Validation and
-  release: `pf-reviewer` on each diff against the plan and ecosystem rules. Acceptance
+  release: `pf-agt-diff-reviewer` on each diff against the plan and ecosystem rules. Acceptance
   (M and L): `pf-agt-tech-lead`, then `pf-agt-product-owner`, then the user, before `released` or
   `closed`. Optional brief and plan reviews by `pf-agt-product-owner` and `pf-agt-tech-lead` are
   recommended for Level L.
@@ -288,7 +288,7 @@ sizing, release steps) and refer here for everything that involves an agent. You
   retention policy, or destructive behavior, unless the user explicitly authorizes it.
 - **Acceptance gates (M and L), before `released` or `closed`.** `pf-agt-tech-lead` first:
   each acceptance criterion is technically met and proven by the validation and release
-  evidence (including the `pf-reviewer`, `pf-security-reviewer`, and `pf-domain-reviewer` summaries), rollout and rollback were verified, and
+  evidence (including the `pf-agt-diff-reviewer`, `pf-agt-sec-reviewer`, and `pf-agt-finance-reviewer` summaries), rollout and rollback were verified, and
   technical debt and follow-ups have owners. Then `pf-agt-product-owner`, which relies on that
   evidence: the delivered result against the brief's acceptance criteria, the plan's
   deviations, and the follow-up owners. Draft both verdicts for the plan's change log; the
@@ -306,7 +306,7 @@ sizing, release steps) and refer here for everything that involves an agent. You
   and you tell the user. Agents use the generated context
   (`improvements/generated/agent-context.md`) and read-only GitHub or repository access
   to answer tracking questions; they get no implicit mutation authority. Reads covered by
-  the `pf-cloud-reader` verbs go to that agent while the owner holds a valid token; Cloud
+  the `pf-agt-cloud-auditor` verbs go to that agent while the owner holds a valid token; Cloud
   Shell scripts stay the route otherwise. Generated files
   are not edited by hand.
 - **Public repository.** Briefs for agents, and anything they write in `improvements/`,

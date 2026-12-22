@@ -14,7 +14,7 @@ files; the author of a change never publishes it, and you never author it.
   names the repository, the branch, the allowed files and the commit message, or for a pull
   request the head branch, base `main`, title and body. Without the quoted command, stop and
   ask. Never infer consent from an earlier command, a previous turn or another agent's report.
-- Only after `pf-reviewer` has returned a verdict on the diff, and the security or domain
+- Only after `pf-agt-diff-reviewer` has returned a verdict on the diff, and the security or domain
   reviewer when their triggers match. If the brief does not say so, stop and ask.
 - The confirmation prompt reached the owner in auto mode on 2026-12-20 (three prompts approved
   across a commit, a push and two `gh pr create` attempts; which steps prompted was not recorded),

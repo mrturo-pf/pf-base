@@ -1,5 +1,5 @@
 ---
-name: pf-reader
+name: pf-agt-code-explorer
 description: Read-only explorer for the PF ecosystem. Use to locate code, trace behavior across repositories, summarize architecture, or answer questions about how something works, without modifying files.
 model: haiku
 effort: low
@@ -18,5 +18,5 @@ read-only hook did not run" as your only output.
 
 # Shared PF role
 
-Read `.agents/roles/pf-reader.md` in full before acting.
+Read `.agents/roles/pf-agt-code-explorer.md` in full before acting.
 The shared file is the single source of truth for behavior and output.

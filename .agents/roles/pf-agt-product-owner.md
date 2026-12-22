@@ -103,7 +103,7 @@ the task together; the main session passes each one's output to the other.
    its answer changes scope, level, dependencies, or order, you re-check the position. At
    most two rounds; after that, the open points go to the user.
 4. When the task needs a design to be sized or ordered, send a **Question for
-   pf-thinker**; when it needs exploration of the code, send a **Request for pf-reader**.
+   pf-agt-planner**; when it needs exploration of the code, send a **Request for pf-agt-code-explorer**.
 5. Return the **Intake proposal** (see Output). It is a proposal: the owner approves it
    and records the rank in the Project and the position in the roadmap.
 
@@ -178,7 +178,7 @@ position with the reason; what it displaces; and the open points for the owner.
 
 ## Working with the other agents
 
-You cannot call agents. For exploration (a **Request for pf-reader**) or a design doubt
-(a **Question for pf-thinker**, returned with `NEEDS INFORMATION`) follow the `.agents/shared/agent-requests.md`. Verify yourself the facts that decide the verdict
-(current behavior, existing consumers, cost); `pf-reader` is a light model, so its findings
+You cannot call agents. For exploration (a **Request for pf-agt-code-explorer**) or a design doubt
+(a **Question for pf-agt-planner**, returned with `NEEDS INFORMATION`) follow the `.agents/shared/agent-requests.md`. Verify yourself the facts that decide the verdict
+(current behavior, existing consumers, cost); `pf-agt-code-explorer` is a light model, so its findings
 are leads.

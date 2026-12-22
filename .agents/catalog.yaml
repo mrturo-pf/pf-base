@@ -5,12 +5,12 @@ claude_adapter_directory: .claude/agents
 code_puppy_directory: .wibey/agents
 
 agents:
-  pf-reader:
+  pf-agt-code-explorer:
     kind: analysis
     writes_files: false
     can_delegate: false
     parallel_safe: true
-  pf-thinker:
+  pf-agt-planner:
     kind: design
     writes_files: false
     can_delegate: false
@@ -37,17 +37,17 @@ agents:
     allowed_scope: brief_only
     can_delegate: false
     parallel_safe: false
-  pf-reviewer:
+  pf-agt-diff-reviewer:
     kind: review
     writes_files: false
     can_delegate: false
     parallel_safe: true
-  pf-security-reviewer:
+  pf-agt-sec-reviewer:
     kind: security_review
     writes_files: false
     can_delegate: false
     parallel_safe: true
-  pf-domain-reviewer:
+  pf-agt-finance-reviewer:
     kind: domain_review
     writes_files: false
     can_delegate: false
@@ -57,7 +57,7 @@ agents:
     writes_files: false
     can_delegate: false
     parallel_safe: false
-  pf-cloud-reader:
+  pf-agt-cloud-auditor:
     kind: cloud_read
     writes_files: false
     can_delegate: false
@@ -83,17 +83,17 @@ agents:
 
 flows:
   implementation:
-    - pf-reader
-    - pf-thinker
+    - pf-agt-code-explorer
+    - pf-agt-planner
     - pf-agt-architect  # only at intake of a qualifying Level L improvement or on demand
     - pf-agt-product-owner
     - pf-agt-tech-lead
     - pf-agt-tester
     - pf-agt-coder
-    - pf-reviewer
-    - pf-security-reviewer  # only when .agents/shared/security-triggers.md matches; parallel with pf-reviewer
-    - pf-domain-reviewer  # only when .agents/shared/domain-triggers.md matches; parallel with pf-reviewer
+    - pf-agt-diff-reviewer
+    - pf-agt-sec-reviewer  # only when .agents/shared/security-triggers.md matches; parallel with pf-agt-diff-reviewer
+    - pf-agt-finance-reviewer  # only when .agents/shared/domain-triggers.md matches; parallel with pf-agt-diff-reviewer
   review:
-    - pf-reader
-    - pf-reviewer
-    - pf-security-reviewer  # only when .agents/shared/security-triggers.md matches
+    - pf-agt-code-explorer
+    - pf-agt-diff-reviewer
+    - pf-agt-sec-reviewer  # only when .agents/shared/security-triggers.md matches

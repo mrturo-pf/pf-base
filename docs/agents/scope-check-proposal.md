@@ -17,7 +17,7 @@ to let the agent finish when they differ.
 
 | Agent | Allowed change set |
 | --- | --- |
-| `pf-reader`, `pf-thinker`, `pf-reviewer`, `pf-agt-tech-lead` | none |
+| `pf-agt-code-explorer`, `pf-agt-planner`, `pf-agt-diff-reviewer`, `pf-agt-tech-lead` | none |
 | `pf-agt-product-owner` | none (it has no shell and no write tool, so this is a sanity check) |
 | `pf-agt-tester` | files under the test directories only (`modules/*/tests/`, `modules/pf-svc-common/scripts/tests/`) |
 | `pf-agt-coder` | the files listed in its brief, and never the guard files under `.claude/` |
@@ -80,7 +80,7 @@ The tree may already be dirty when the agent starts (a previous step left change
   file, not only the status letters. For each repository, record
   `git status --porcelain=v1 -z` plus `git hash-object` of each listed path (and the
   `HEAD` commit, so that a commit made by the agent is also detected).
-- **Attribution under parallelism.** The orchestrator rules (`.agents/roles/pf-agt-orchestrator.md`) allow several `pf-reader` and
+- **Attribution under parallelism.** The orchestrator rules (`.agents/roles/pf-agt-orchestrator.md`) allow several `pf-agt-code-explorer` and
   `pf-agt-coder` runs at once on different repositories. A stop check for agent A would see
   agent B's changes in B's repository as "changes outside A's scope".
 

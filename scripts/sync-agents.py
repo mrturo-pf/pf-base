@@ -10,13 +10,13 @@ CLAUDE = ROOT / ".claude" / "agents"
 ROLES = ROOT / ".agents" / "roles"
 WIBEY = ROOT / ".wibey" / "agents"
 EXPECTED = {
-    "pf-reader", "pf-thinker", "pf-agt-product-owner", "pf-agt-tech-lead",
-    "pf-agt-tester", "pf-agt-coder", "pf-reviewer", "pf-agt-orchestrator",
-    "pf-security-reviewer", "pf-agt-architect", "pf-domain-reviewer", "pf-cloud-reader",
+    "pf-agt-code-explorer", "pf-agt-planner", "pf-agt-product-owner", "pf-agt-tech-lead",
+    "pf-agt-tester", "pf-agt-coder", "pf-agt-diff-reviewer", "pf-agt-orchestrator",
+    "pf-agt-sec-reviewer", "pf-agt-architect", "pf-agt-finance-reviewer", "pf-agt-cloud-auditor",
     "pf-agt-git", "pf-agt-cloud-operator",
 }
 # No Code Puppy adapter: its runtime has no hook to enforce the wrapper-only rule (IMP-053).
-CLAUDE_ONLY = {"pf-cloud-reader", "pf-agt-git", "pf-agt-cloud-operator"}
+CLAUDE_ONLY = {"pf-agt-cloud-auditor", "pf-agt-git", "pf-agt-cloud-operator"}
 
 # Claude-only fail-closed sandbox probes (text taken verbatim from the pre-refactor
 # adapters at HEAD). Never added to canonical roles or to the Code Puppy adapters.
@@ -26,14 +26,14 @@ _READONLY_PROBE = (
     "read-only hook did not run\" as your only output."
 )
 CLAUDE_PROBES = {
-    "pf-reader": _READONLY_PROBE,
-    "pf-thinker": _READONLY_PROBE,
+    "pf-agt-code-explorer": _READONLY_PROBE,
+    "pf-agt-planner": _READONLY_PROBE,
     "pf-agt-tech-lead": _READONLY_PROBE,
-    "pf-reviewer": _READONLY_PROBE,
-    "pf-security-reviewer": _READONLY_PROBE,
+    "pf-agt-diff-reviewer": _READONLY_PROBE,
+    "pf-agt-sec-reviewer": _READONLY_PROBE,
     "pf-agt-architect": _READONLY_PROBE,
-    "pf-domain-reviewer": _READONLY_PROBE,
-    "pf-cloud-reader": _READONLY_PROBE,
+    "pf-agt-finance-reviewer": _READONLY_PROBE,
+    "pf-agt-cloud-auditor": _READONLY_PROBE,
     "pf-agt-git": (
         "Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by the git\n"
         "hook. If it is not rejected, stop immediately and report \"SANDBOX INACTIVE: git hook did\n"

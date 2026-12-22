@@ -17,7 +17,7 @@ HOOKS = Path(__file__).resolve().parent.parent
 def run_hook(name: str, tool_input: dict, env: dict | None = None) -> int:
     result = subprocess.run(
         [sys.executable, "-I", str(HOOKS / name)],
-        input=json.dumps({"agent_id": "t", "agent_type": "pf-reader", "tool_input": tool_input}),
+        input=json.dumps({"agent_id": "t", "agent_type": "pf-agt-code-explorer", "tool_input": tool_input}),
         capture_output=True,
         text=True,
         env=env if env is not None else {"PATH": os.environ["PATH"]},
@@ -206,7 +206,7 @@ def test_readonly_blocks_writes_and_execution(command):
 def test_readonly_blocks_credential_files(command):
     result = subprocess.run(
         [sys.executable, "-I", str(HOOKS / "readonly_bash.py")],
-        input=json.dumps({"agent_id": "t", "agent_type": "pf-reader", "tool_input": {"command": command}}),
+        input=json.dumps({"agent_id": "t", "agent_type": "pf-agt-code-explorer", "tool_input": {"command": command}}),
         capture_output=True, text=True, env={"PATH": os.environ["PATH"]},
     )
     # The reason must be a credential or hidden-file rule, not a crash (exit 2 alone proves little).
@@ -299,7 +299,7 @@ def test_readonly_git_dash_c_sibling_runner_is_read_only(tmp_path):
 def test_readonly_glob_message_says_glob_not_a_plain_credential_read():
     result = subprocess.run(
         [sys.executable, "-I", str(HOOKS / "readonly_bash.py")],
-        input=json.dumps({"agent_id": "t", "agent_type": "pf-reader", "tool_input": {"command": "wc -l modules/x/src/*.py"}}),
+        input=json.dumps({"agent_id": "t", "agent_type": "pf-agt-code-explorer", "tool_input": {"command": "wc -l modules/x/src/*.py"}}),
         capture_output=True,
         text=True,
     )

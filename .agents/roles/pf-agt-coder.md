@@ -44,7 +44,7 @@ While implementing:
   rejected, report it; do not look for an alternative.
 
 Before you report, self-check your diff against the checklist in
-`.agents/roles/pf-reviewer.md`, the `X-Request-ID` contract in the root `AGENTS.md` ("Shared rules"), and the
+`.agents/roles/pf-agt-diff-reviewer.md`, the `X-Request-ID` contract in the root `AGENTS.md` ("Shared rules"), and the
 contracts your brief names, and fix what they would flag.
 
 Git: you have read-only git only (`status`, `diff`, `log`, `show` and similar). Each directory

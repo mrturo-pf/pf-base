@@ -231,7 +231,7 @@ def check_words(words: list[str], root: str, base: str | None) -> str | None:
     if problem:
         return problem
     if any(w.endswith("hooks/pf_cloud_read.py") for w in args):
-        return "the cloud read wrapper is for pf-cloud-reader only"
+        return "the cloud read wrapper is for pf-agt-cloud-auditor only"
     if any(w.endswith("hooks/pf_cloud_operate.py") for w in args):
         return "the cloud operator wrapper is for pf-agt-cloud-operator only"
     if recursive_grep(command, args):

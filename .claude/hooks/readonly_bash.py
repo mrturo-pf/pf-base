@@ -73,14 +73,14 @@ UNIQ_ARG_OPTIONS = {"-f", "-s", "-w"}
 
 # Agents this hook guards.
 READ_ONLY_AGENTS = {
-    "pf-agt-orchestrator", "pf-reader", "pf-thinker", "pf-reviewer", "pf-agt-tech-lead",
-    "pf-security-reviewer", "pf-agt-architect", "pf-domain-reviewer", "pf-cloud-reader", "pf-agt-git",
+    "pf-agt-orchestrator", "pf-agt-code-explorer", "pf-agt-planner", "pf-agt-diff-reviewer", "pf-agt-tech-lead",
+    "pf-agt-sec-reviewer", "pf-agt-architect", "pf-agt-finance-reviewer", "pf-agt-cloud-auditor", "pf-agt-git",
 }
 # Agents that carry their own Bash hook (coder_guard, tester_bash). Only these pass here:
 # every other agent type, built-in or unknown, gets the full check (fail closed).
 OWN_HOOK_AGENTS = {"pf-agt-coder", "pf-agt-tester"}
 # The one agent that may run one extra form: the whole line `python3 -I <wrapper> <plain args>`.
-CLOUD_READER = "pf-cloud-reader"
+CLOUD_READER = "pf-agt-cloud-auditor"
 WRAPPER = ".claude/hooks/pf_cloud_read.py"
 WRAPPER_LINE = re.compile(r"^python3 -I (\S+)((?: [A-Za-z0-9_.=-]+)*)$")
 

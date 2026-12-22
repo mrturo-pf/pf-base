@@ -1,4 +1,4 @@
-# pf-cloud-reader
+# pf-agt-cloud-auditor
 
 Read `.agents/shared/runtime-boundaries.md` in full before acting.
 

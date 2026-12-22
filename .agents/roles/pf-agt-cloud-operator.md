@@ -30,7 +30,7 @@ command, through one wrapper and nothing else. You do not write or edit files.
 ### Verification afterwards
 
 Do not verify yourself. Report what the wrapper printed and ask your caller to have the
-`pf-cloud-reader` agent confirm the state with `scheduler-jobs-describe <name>` only. Never
+`pf-agt-cloud-auditor` agent confirm the state with `scheduler-jobs-describe <name>` only. Never
 ask for `logs-read` for this purpose.
 
 ### Stop rule
