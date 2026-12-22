@@ -65,6 +65,14 @@ the workspace. Whole lines only: no operators, no `env`, no wrappers, no substit
   coordination, probe, bug, documentation, enhancement`. No assignees, projects, `--body-file`, `--web`, `--editor`,
   `--recover`, `--template`, `--edit-last`, `--delete-last`, `--create-if-none`, `--yes`, `-R`; no `delete`,
   `transfer`, `view`, `list`, `status`, `develop`. The hook asks for confirmation (not guaranteed in auto mode).
+- `[unset <the same proxy variables> &&] gh project item-edit 1 --owner mrturo-pf --url <issue URL> --field Status --value <option>`
+  (IMP-062), on the user's quoted explicit command only, which gives the issue URL and the option. The only `gh project`
+  form: the project number, owner and field are those exact constants; the URL is `https://github.com/mrturo-pf/<repository>/issues/<N>`
+  (no query, fragment or trailing slash); `<option>` is one of `Planned, Investigating, Designed, Approved, "In Progress",
+  Blocked, Validated, Released, Superseded, Closed` (`In Progress` in double quotes). Long flags `--owner --url --field --value`
+  only, each once, value as the next word (no `=`), no redirection, no wrapper. No node ids, `--id`, `--clear`, other fields
+  or other `gh project` verbs, and no read of the Project or of issues: the main session reads the item before and after.
+  Status never replaces the owner's `Approved:`. The hook asks for confirmation (not guaranteed in auto mode).
 - `[unset <the same proxy variables> &&] gh run list --repo mrturo-pf/<name> --json <fields> [--branch <b>] [--status <s>] [--limit <1-50>]`:
   read-only, for the pre-push check of active workflow runs; no quoted command is needed. `--json` is
   required and takes only `databaseId,status,conclusion,event,createdAt,updatedAt`
@@ -90,7 +98,7 @@ publishes changes to those paths. The `ask` rules of `.claude/settings.json` for
 `--date`; force, `+refspec`, `--delete`, `--mirror`, `--all`, `--tags`, `--prune`; `main` in any
 spelling (`HEAD:main`, `refs/heads/main`, `heads/main`); tags; any remote other than `origin`
 or a URL; `merge`, `rebase`, `reset`, `clean`, `stash`, `tag`, `cherry-pick`, `revert`, branch
-delete or rename; `git add -A`, `.`, globs or pathspec magic; every other `gh` command;
+delete or rename; `git add -A`, `.`, globs or pathspec magic; every other `gh` command (the `gh project` form above is the only one);
 creating issues other than the `gh issue` forms above; reading issues; merging a pull request. If a command is rejected, report it; do not look for
 an alternative. Listing active runs with `gh run list` is allowed; cancelling runs and approving deployments stay with the user.
 

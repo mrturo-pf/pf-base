@@ -520,3 +520,86 @@ def test_gh_issue_end_to_end(ws):
     assert run_hook(ws, ISSUE.format("delete 1")).returncode == 2
     assert run_hook(ws, ISSUE.format("view 1")).returncode == 2
     assert run_hook(ws, ISSUE.format("pin 1"), agent_type="pf-agt-code-explorer").returncode == 2
+
+
+# IMP-062: `gh project item-edit` sets the Status of one item, by issue URL and option name.
+PROJECT_OPTIONS = ["Planned", "Investigating", "Designed", "Approved", "In Progress", "Blocked", "Validated", "Released", "Superseded", "Closed"]
+PROJECT_URL = "https://github.com/mrturo-pf/pf-base/issues/147"
+PROJECT_UNSET = "unset HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy SSL_CERT_FILE _SSL_CERT_FILE"
+
+
+def project_line(url=PROJECT_URL, value="Released"):
+    return f'gh project item-edit 1 --owner mrturo-pf --url {url} --field Status --value "{value}"'
+
+
+@pytest.mark.parametrize("option", PROJECT_OPTIONS)
+def test_gh_project_item_edit_asks_for_each_option(ws, option):
+    for line in (project_line(value=option), f"{PROJECT_UNSET} && " + project_line(value=option)):
+        kind, reason = git_guard.evaluate(line, str(ws), credential_problem)
+        assert kind == "ask" and PROJECT_URL in reason and option in reason and "Status" in reason, line
+
+
+def test_gh_project_item_edit_accepts_an_unquoted_single_word_value(ws):
+    line = f"gh project item-edit 1 --owner mrturo-pf --url {PROJECT_URL} --field Status --value Released"
+    assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "ask"
+
+
+def test_gh_project_item_edit_refuses_other_shapes(ws):
+    ok = project_line()
+    refused = [
+        ok.replace("item-edit 1", "item-edit 2"), ok.replace("item-edit 1", "item-edit"), ok.replace("--owner mrturo-pf", "--owner other"),
+        ok.replace("--owner mrturo-pf", "--owner @me"), ok.replace("--field Status", "--field 'Queue rank'"), ok.replace("--field Status", "--field status"),
+        ok.replace("--field Status", "--field Status --field Status"), ok.replace("--owner mrturo-pf", "--owner=mrturo-pf"),
+        ok.replace("--url ", "--url="), ok.replace("--field Status", "--field=Status"), ok.replace('--value "Released"', "--value=Released"),
+        ok + " --url " + PROJECT_URL, ok + " --owner mrturo-pf", ok + " --value Closed",
+        ok.replace(" --owner mrturo-pf", ""), ok.replace(f" --url {PROJECT_URL}", ""), ok.replace(" --field Status", ""), ok.replace(' --value "Released"', ""),
+        "gh project item-edit 1 --owner mrturo-pf --url " + PROJECT_URL + " --field Status --value 'In Progress' extra",
+        ok.replace('"Released"', "released"), ok.replace('"Released"', "RELEASED"), ok.replace('"Released"', "Done"), ok.replace('"Released"', '""'),
+        ok.replace('"Released"', "In Progress"), ok.replace('"Released"', '"In  Progress"'), ok.replace('"Released"', '"In Progress "'), ok.replace('"Released"', "'Released;ls'"),
+        ok + " --clear", ok + " --id PVTI_x", ok + " --project-id PVT_x", ok + " --field-id PVTSSF_x", ok + " --single-select-option-id x",
+        ok + " --text t", ok + " --number 1", ok + " --date 2026-01-01", ok + " --iteration-id x", ok + " --title t", ok + " --body b",
+        ok + " --format json", ok + " --jq .", ok + " --template x", ok + " -q .", ok + " -t x", ok + " -f x",
+        "gh project item-edit --id PVTI_x --field-id PVTSSF_x --project-id PVT_x --single-select-option-id x",
+        ok + " && ls", f"echo x | {ok}", f"{ok} > out", f"cd x && {ok}", f"unset FOO && {ok}", f"{ok} ; {ok}", f"{ok} $(id)", f"{ok} `id`",
+    ]
+    for verb in ("item-delete", "item-archive", "item-add", "item-create", "field-create", "field-delete", "field-list", "edit", "delete", "close", "copy", "link", "unlink", "list", "view", "item-list", "create", "mark-template"):
+        refused.append(f"gh project {verb} 1 --owner mrturo-pf")
+    refused += ["gh project", "gh project --owner mrturo-pf"]
+    for line in refused:
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+
+
+@pytest.mark.parametrize("url", [
+    "http://github.com/mrturo-pf/pf-base/issues/147", "HTTPS://github.com/mrturo-pf/pf-base/issues/147", "https://GitHub.com/mrturo-pf/pf-base/issues/147",
+    "https://www.github.com/mrturo-pf/pf-base/issues/147", "https://github.com/other/pf-base/issues/147", "https://github.com/MRTURO-PF/pf-base/issues/147",
+    "https://github.com/mrturo-pf//issues/147", "https://github.com/mrturo-pf/./issues/147", "https://github.com/mrturo-pf/../issues/147",
+    "https://github.com/mrturo-pf/-x/issues/147", "https://github.com/mrturo-pf/.x/issues/147", "https://github.com/mrturo-pf/pf-base.git/issues/147",
+    "https://github.com/mrturo-pf/pf base/issues/147", "https://github.com/mrturo-pf/pf-base/pull/147", "https://github.com/mrturo-pf/pf-base/issues/0",
+    "https://github.com/mrturo-pf/pf-base/issues/0147", "https://github.com/mrturo-pf/pf-base/issues/12345678", "https://github.com/mrturo-pf/pf-base/issues/147/",
+    "https://github.com/mrturo-pf/pf-base/issues/147?x=1", "https://github.com/mrturo-pf/pf-base/issues/147#c", "https://github.com/mrturo-pf/pf-base/issues/147/x",
+    "https://github.com/mrturo-pf/pf-base/issues/", "https://github.com/mrturo-pf/pf-base/issues/abc", "https://github.com/orgs/mrturo-pf/projects/1",
+    "https://github.com/mrturo-pf/pf-base", "github.com/mrturo-pf/pf-base/issues/147", "147", "",
+])
+def test_gh_project_item_edit_refuses_a_bad_issue_url(ws, url):
+    assert git_guard.evaluate(project_line(url=url), str(ws), credential_problem)[0] == "deny", url
+
+
+@pytest.mark.parametrize("url", [
+    "https://github.com/mrturo-pf/pf-db/issues/1", "https://github.com/mrturo-pf/pf-svc-common/issues/9999999", "https://github.com/mrturo-pf/a.b_c-d/issues/20",
+])
+def test_gh_project_item_edit_accepts_any_repository_of_the_organization(ws, url):
+    assert git_guard.evaluate(project_line(url=url), str(ws), credential_problem)[0] == "ask", url
+
+
+def test_gh_project_neighbours_stay_unreached(ws):
+    for line in ("gh api graphql -f query=x", "gh projects item-edit 1", "gh project-x item-edit 1", "gh pr edit 1 --add-project p"):
+        assert git_guard.evaluate(line, str(ws), credential_problem) == ("pass", None), line
+
+
+def test_gh_project_item_edit_end_to_end(ws):
+    asked = run_hook(ws, project_line())
+    decision = json.loads(asked.stdout)["hookSpecificOutput"]
+    assert asked.returncode == 0 and decision["permissionDecision"] == "ask" and PROJECT_URL in decision["permissionDecisionReason"]
+    assert run_hook(ws, project_line() + " --clear").returncode == 2
+    assert run_hook(ws, "gh project item-delete 1 --owner mrturo-pf").returncode == 2
+    assert run_hook(ws, project_line(), agent_type="pf-agt-code-explorer").returncode == 2
