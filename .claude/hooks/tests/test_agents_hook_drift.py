@@ -174,7 +174,7 @@ def test_cloud_wrapper_line_is_blocked_for_old_name_and_variants(monkeypatch, ag
     assert _payload(monkeypatch, line, agent) == 2, f"{agent} may not run the wrapper"
 
 
-@pytest.mark.parametrize("name", ["pf-agt-git", "pf-agt-cloud-operator"])
+@pytest.mark.parametrize("name", ["pf-agt-git", "pf-agt-cloud-operator", "pf-agt-cloud-auditor"])
 def test_protected_role_paths_exist_and_are_guarded(name):
     relative = f".agents/roles/{name}.md"
     assert (ROOT / relative).is_file(), f"{relative} does not exist"
