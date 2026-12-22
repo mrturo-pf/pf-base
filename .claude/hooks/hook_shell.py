@@ -33,7 +33,7 @@ LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 # `coder_guard.py` and `git_guard.py` read one definition and cannot drift apart.
 GUARD_FILES = re.compile(
     r"^(?:\.claude/(?:settings[^/]*\.json|agents/.+|hooks/.+)"
-    r"|\.agents/roles/pf-(?:git|cloud-operator)\.md|scripts/sync-agents\.py)\Z",
+    r"|\.agents/roles/pf-agt-(?:git|cloud-operator)\.md|scripts/sync-agents\.py)\Z",
     re.S,
 )
 # Directories that contain those files: a file-writing command on one could delete or replace them.

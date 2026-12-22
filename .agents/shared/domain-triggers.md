@@ -2,7 +2,7 @@
 
 This is the single list that decides when `pf-domain-reviewer` runs. The orchestrator
 applies it mechanically to the file paths of `git -C <repo> diff --stat` (and untracked
-files from `git status`) after each `pf-coder` step; it is not a judgment call. Any match
+files from `git status`) after each `pf-agt-coder` step; it is not a judgment call. Any match
 runs the agent, at any change level. A change that matches nothing and is trivial under
 [change-levels.md](change-levels.md) skips it.
 

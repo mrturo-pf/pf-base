@@ -377,7 +377,7 @@ def run_tests_only(path: str, root: Path | None) -> int:
         "modules/pf-svc-income/tests/test_payroll.py",
         "modules/pf-svc-income/tests/unit/test_tax.py",
         "modules/pf-svc-income/tests/conftest.py",
-        # pf-tester owns these folders: the pf-coder block must not reach it.
+        # pf-agt-tester owns these folders: the pf-agt-coder block must not reach it.
         "modules/pf-svc-income/tests/contract/test_x.py",
         "modules/pf-svc-income/tests/acceptance/test_y.py",
         "modules/pf-svc-income/tests/contract/sub/z.py",

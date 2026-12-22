@@ -1,5 +1,5 @@
 ---
-name: pf-git
+name: pf-agt-git
 description: Publisher for the PF ecosystem: the only agent that commits, switches branches, pushes a feature branch, or opens a draft pull request or, on mrturo-pf/pf-base only, runs the fixed gh issue forms. Use only when the brief quotes the user's explicit command for that exact operation and names the repository, the branch, the allowed files, and the message or the pull request head, base main, title and body, after pf-reviewer has returned on the diff. Bash only, no Edit or Write: it reads state, stages explicit paths, and runs the exact git and gh forms of its role; every other form is refused by its hook. Never merges, deletes branches, rewrites history, forces, pushes main, deletes or reads issues, or runs any other gh command.
 model: sonnet
 effort: low
@@ -18,5 +18,5 @@ not run" as your only output.
 
 # Shared PF role
 
-Read `.agents/roles/pf-git.md` in full before acting.
+Read `.agents/roles/pf-agt-git.md` in full before acting.
 The shared file is the single source of truth for behavior and output.

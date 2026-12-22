@@ -172,6 +172,6 @@ def test_session_wide_hook_runs_isolated():
 
 
 def test_git_commit_and_push_ask_rules_stay():
-    # The main thread's only git control, and the rules that also cover `git -C <repo> commit|push` of pf-git (IMP-054).
+    # The main thread's only git control, and the rules that also cover `git -C <repo> commit|push` of pf-agt-git (IMP-054).
     ask = json.loads(SETTINGS.read_text())["permissions"]["ask"]
     assert {"Bash(git commit:*)", "Bash(git push:*)", "Bash(git -C * commit:*)", "Bash(git -C * push:*)"} <= set(ask)

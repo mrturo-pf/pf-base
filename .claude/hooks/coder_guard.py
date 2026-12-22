@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for pf-coder (matcher `Bash|Edit|Write`).
+"""PreToolUse hook for pf-agt-coder (matcher `Bash|Edit|Write`).
 
 Reads the tool call JSON from stdin and exits 2 (block) when the call would break a
 rule that every agent shares. It is a guard against accidents and prompt-injected
@@ -11,15 +11,15 @@ check proposed in docs/agents/scope-check-proposal.md.
 Edit/Write: the target, after resolving symlinks, must be inside the workspace
 (`CLAUDE_PROJECT_DIR`). `.claude/` and `improvements/records/` are editable (owner decision,
 2026-12-13) except the guard itself, defined in `hook_shell.GUARD_FILES`: `settings*.json`, every adapter in
-`agents/`, every module next to the hooks, the tests of the guards, the `pf-git` role and `sync-agents.py`; file-writing
+`agents/`, every module next to the hooks, the tests of the guards, the `pf-agt-git` role and `sync-agents.py`; file-writing
 commands may not name the folders that hold them (`GUARD_DIRS`). Paths inside any `.git` directory are blocked too.
 
 Bash is blocked when it contains any of:
   - `&` as a background operator, multi-line input, command substitution, or a
     redirection into a protected or out-of-workspace path;
   - git other than the read-only allowlist (status, diff, log, show, ...): every git write, including
-    stage, commit, branch, push, checkout and restore, belongs to `pf-git` (IMP-054), with its own guard;
-  - gh (every form, including `gh pr create`, which belongs to `pf-git`), gcloud, gsutil, bq, psql, sudo, and
+    stage, commit, branch, push, checkout and restore, belongs to `pf-agt-git` (IMP-054), with its own guard;
+  - gh (every form, including `gh pr create`, which belongs to `pf-agt-git`), gcloud, gsutil, bq, psql, sudo, and
     `docker push|login`, `npm publish`;
   - clasp other than status/pull/deployments/versions/logs, and `make push`;
   - applying migrations: alembic `upgrade`, `downgrade` or `stamp`, and the make targets that wrap them
@@ -40,7 +40,7 @@ tests/test_coder_guard.py, one case per documented command) except the pf-db com
 that apply migrations, listed above. Writing a migration file (`alembic revision`) is
 allowed.
 
-Contract and acceptance tests belong to pf-tester: `modules/*/tests/contract/` and
+Contract and acceptance tests belong to pf-agt-tester: `modules/*/tests/contract/` and
 `modules/*/tests/acceptance/` can be read and run but not written (Edit/Write tools,
 redirections, file-writing commands, `git checkout|restore|rm|mv`). Path matching uses
 realpath and casefold. Pathspec magic (`:`-prefixed) and `--pathspec-from-file` on those
@@ -81,10 +81,10 @@ except Exception as import_error:
     print(f"coder_guard: cannot load helpers ({type(import_error).__name__}); blocking", file=sys.stderr)
     sys.exit(2)
 
-# Owner decision (2026-12-13): pf-coder may edit `.claude/` and `improvements/records/`, except
+# Owner decision (2026-12-13): pf-agt-coder may edit `.claude/` and `improvements/records/`, except
 # the files that make this guard work (below). Nothing else is path-protected.
 PROTECTED: tuple[str, ...] = ()
-GUARD_MESSAGE = "the guard, its helpers, tests and settings, and pf-coder.md are not editable by pf-coder"
+GUARD_MESSAGE = "the guard, its helpers, tests and settings, and pf-agt-coder.md are not editable by pf-agt-coder"
 ANY_DATABASE_URL = re.compile(r"(?:^|[\s;&|])(?:export\s+)?[A-Z0-9_]*DATABASE_URL=")
 
 BLOCKED_COMMANDS = {
@@ -99,7 +99,7 @@ GIT_GLOBAL_SAFE = {"--no-pager", "-P", "--no-optional-locks"}
 # --no-index reads any directory, ignoring .gitignore and the credential name checks.
 GIT_BLOCKED_PREFIXES = ("--output", "--open-files-in-pager", "--no-index")
 CONTRACT_DIR = re.compile(r"^modules/[^/]+/tests/(?:contract|acceptance)(?:/|$)")
-CONTRACT_MESSAGE = "contract and acceptance tests belong to pf-tester; pf-coder may read and run them but not write"
+CONTRACT_MESSAGE = "contract and acceptance tests belong to pf-agt-tester; pf-agt-coder may read and run them but not write"
 CLASP_ALLOWED = {"status", "pull", "deployments", "versions", "logs", "help"}
 CLASP_SAFE_FLAGS = {"--version", "-v", "--help", "-h"}
 ALEMBIC_BLOCKED = {"upgrade", "downgrade", "stamp"}
@@ -233,7 +233,7 @@ def check_words(words: list[str], root: str, base: str | None) -> str | None:
     if any(w.endswith("hooks/pf_cloud_read.py") for w in args):
         return "the cloud read wrapper is for pf-cloud-reader only"
     if any(w.endswith("hooks/pf_cloud_operate.py") for w in args):
-        return "the cloud operator wrapper is for pf-cloud-operator only"
+        return "the cloud operator wrapper is for pf-agt-cloud-operator only"
     if recursive_grep(command, args):
         return "recursive grep can read credential files (it ignores .gitignore); use rg"
     if command.startswith("python") and args[:2] == ["-m", "alembic"]:

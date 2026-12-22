@@ -1,7 +1,7 @@
 ---
-name: pf-tech-lead
+name: pf-agt-tech-lead
 description: |
-  PF pf-tech-lead agent for the PF ecosystem. Invoke when the PF task matches this role.
+  PF pf-agt-tech-lead agent for the PF ecosystem. Invoke when the PF task matches this role.
 tools: Read, Glob, Grep, Bash
 model: inherit
 permissionMode: default
@@ -9,5 +9,5 @@ permissionMode: default
 
 # Shared PF role
 
-Read `.agents/roles/pf-tech-lead.md` in full before acting.
+Read `.agents/roles/pf-agt-tech-lead.md` in full before acting.
 The shared file is the single source of truth for behavior and output.

@@ -1,4 +1,4 @@
-"""coder_guard.py allows no gh at all: `gh pr create` moved to pf-git (IMP-054), whose guard is git_guard.py.
+"""coder_guard.py allows no gh at all: `gh pr create` moved to pf-agt-git (IMP-054), whose guard is git_guard.py.
 
 Every form here, including the former allowed `gh pr create`, stays exit 2 with an empty stdout.
 """

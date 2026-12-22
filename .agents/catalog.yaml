@@ -15,23 +15,23 @@ agents:
     writes_files: false
     can_delegate: false
     parallel_safe: true
-  pf-product-owner:
+  pf-agt-product-owner:
     kind: product_review
     writes_files: false
     can_delegate: false
     parallel_safe: false
-  pf-tech-lead:
+  pf-agt-tech-lead:
     kind: technical_review
     writes_files: false
     can_delegate: false
     parallel_safe: false
-  pf-tester:
+  pf-agt-tester:
     kind: testing
     writes_files: true
     allowed_scope: tests_only
     can_delegate: false
     parallel_safe: false
-  pf-coder:
+  pf-agt-coder:
     kind: implementation
     writes_files: true
     allowed_scope: brief_only
@@ -52,7 +52,7 @@ agents:
     writes_files: false
     can_delegate: false
     parallel_safe: true
-  pf-architect:
+  pf-agt-architect:
     kind: architecture_review
     writes_files: false
     can_delegate: false
@@ -63,19 +63,19 @@ agents:
     can_delegate: false
     parallel_safe: true
     claude_only: true  # no Code Puppy adapter: no enforcement exists there yet
-  pf-git:
+  pf-agt-git:
     kind: git_operations
     writes_files: false
     can_delegate: false
     parallel_safe: false
     claude_only: true  # no Code Puppy adapter: no enforcement exists there yet
-  pf-cloud-operator:
+  pf-agt-cloud-operator:
     kind: cloud_operations
     writes_files: false
     can_delegate: false
     parallel_safe: false
     claude_only: true  # no Code Puppy adapter: no enforcement exists there yet
-  pf-orchestrator:
+  pf-agt-orchestrator:
     kind: orchestration
     writes_files: false
     can_delegate: true
@@ -85,11 +85,11 @@ flows:
   implementation:
     - pf-reader
     - pf-thinker
-    - pf-architect  # only at intake of a qualifying Level L improvement or on demand
-    - pf-product-owner
-    - pf-tech-lead
-    - pf-tester
-    - pf-coder
+    - pf-agt-architect  # only at intake of a qualifying Level L improvement or on demand
+    - pf-agt-product-owner
+    - pf-agt-tech-lead
+    - pf-agt-tester
+    - pf-agt-coder
     - pf-reviewer
     - pf-security-reviewer  # only when .agents/shared/security-triggers.md matches; parallel with pf-reviewer
     - pf-domain-reviewer  # only when .agents/shared/domain-triggers.md matches; parallel with pf-reviewer

@@ -172,7 +172,7 @@ alternatives considered.
 ## Agent delegation
 
 Delegation to the project agents is defined by the canonical role bodies in
-`.agents/roles/`, with `pf-orchestrator` as the owner of the agent roster, change levels
+`.agents/roles/`, with `pf-agt-orchestrator` as the owner of the agent roster, change levels
 (S, M, L), flows, handoffs, reviewer protocol, parallelism, stop rules, and delegation
 rules. Runtime-specific adapters load those roles and enforce their available tool and
 permission controls; do not restate the role rules here or in another file. When this
@@ -315,12 +315,12 @@ runs or runs from another branch or workflow. Verify each cancellation before pu
 then monitor the new run by its exact SHA or run ID (for example with `gh run watch`).
 Manual deployment approval always requires explicit user authorization.
 
-`pf-git` (not `pf-coder`) may run only the explicitly approved pull-request operation, in the
+`pf-agt-git` (not `pf-agt-coder`) may run only the explicitly approved pull-request operation, in the
 runtime's allowlisted form, on an explicit user command; the read-only listing of workflow runs for the pre-push check
 (`gh run list`, fixed fields); the fixed `gh issue` forms on `mrturo-pf/pf-base` only (create, edit, comment,
 close, reopen, pin, unpin, lock, unlock; never delete, transfer or read), each on an explicit user command; every other GitHub operation, including cancelling runs,
 stays with the user. Details: the canonical
-`.agents/roles/pf-orchestrator.md` role and the active runtime adapter's permission guard.
+`.agents/roles/pf-agt-orchestrator.md` role and the active runtime adapter's permission guard.
 
 If GitHub is unreachable, retry a couple of times with a short wait and stop; never
 loop indefinitely, and never assume a push, cancellation, or approval check succeeded

@@ -1,6 +1,6 @@
-"""Exact-shape allowlist for the git and gh write forms of the `pf-git` agent (IMP-054).
+"""Exact-shape allowlist for the git and gh write forms of the `pf-agt-git` agent (IMP-054).
 
-`readonly_bash.main()` imports this module lazily, only for `agent_type == "pf-git"`, after its
+`readonly_bash.main()` imports this module lazily, only for `agent_type == "pf-agt-git"`, after its
 first-stage screens (expansion, multi-line input, command substitution). `evaluate` answers:
 
   "pass"  not a write attempt: the normal read-only rules decide (git reads stay allowed there)
@@ -129,7 +129,7 @@ def run_git(repo: str, *args: str) -> tuple[int, str]:
 
 
 def protected_problem(name: str, repo: str, root: str, credential_problem: CredentialCheck) -> str | None:
-    """Reason a repository-relative path may not be staged or pushed by pf-git, or None."""
+    """Reason a repository-relative path may not be staged or pushed by pf-agt-git, or None."""
     low = posixpath.normpath(name).casefold()
     parts = low.split("/")
     workspace_relative = os.path.relpath(os.path.join(repo, low), os.path.realpath(root)).replace("\\", "/")
@@ -273,7 +273,7 @@ def check_push(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tu
     _, count = run_git(repo, "rev-list", "--count", outgoing, "--")
     shown = [printable(name.strip("\n")) for name in names[:LISTED_FILES]]
     listed = ", ".join(shown) + (" ..." if len(names) > LISTED_FILES else "")
-    return ("ask", f"pf-git wants to push {branch} ({count.strip() or '?'} commits, {len(names)} files: {listed}); confirm the user commanded it")
+    return ("ask", f"pf-agt-git wants to push {branch} ({count.strip() or '?'} commits, {len(names)} files: {listed}); confirm the user commanded it")
 
 
 def check_git(words: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
@@ -462,7 +462,7 @@ def check_gh_issue(segments: list[list[str]], separators: list[str]) -> tuple[st
         return deny(problem)
     shown = "; ".join(f"{name} {printable(value)!r}" for name, value in seen.items() if name != "--repo")
     target = f"issue #{number}" if number else "a new issue"
-    return ("ask", f"pf-git wants to {verb} {target} in {ISSUE_REPO}: {shown or 'no other flags'}; confirm the user commanded it")
+    return ("ask", f"pf-agt-git wants to {verb} {target} in {ISSUE_REPO}: {shown or 'no other flags'}; confirm the user commanded it")
 
 
 def gh_prefix_problem(segments: list[list[str]], separators: list[str], label: str) -> str | None:
@@ -489,7 +489,7 @@ def check_gh(segments: list[list[str]], separators: list[str]) -> tuple[str, str
     if problem:
         return deny(problem)
     draft = "draft" if "--draft" in seen else "NOT a draft"
-    return ("ask", f"pf-git wants to open a pull request ({draft}) in {seen['--repo']}: head {seen['--head']}, base main; confirm the user commanded it")
+    return ("ask", f"pf-agt-git wants to open a pull request ({draft}) in {seen['--repo']}: head {seen['--head']}, base main; confirm the user commanded it")
 
 
 def evaluate(command: str, root: str, credential_problem: CredentialCheck) -> tuple[str, str | None]:

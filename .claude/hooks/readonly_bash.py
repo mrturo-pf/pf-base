@@ -61,7 +61,7 @@ GLOB_READERS = {"cat", "head", "tail", "wc", "diff", "stat", "file", "sort", "re
 # shortcut: a glob given to find, git, or ls is not blocked; revisit if agents misuse it.
 # The rg pattern is exempt from the name checks (`rg process.env`); operands are not.
 # rg options that take a separate value, so the next word is not the pattern.
-# Commands whose first plain word is a search pattern (grep family is only reachable via pf-coder).
+# Commands whose first plain word is a search pattern (grep family is only reachable via pf-agt-coder).
 SEARCH_COMMANDS = {"rg", "grep", "egrep", "fgrep", "ugrep", "ug"}
 SEARCH_VALUE_OPTIONS = {"-A", "-B", "-C", "-m", "-t", "-T", "-d", "-M", "-j", "--max-count", "--context",
                         "--after-context", "--before-context", "--type", "--max-depth"}
@@ -73,12 +73,12 @@ UNIQ_ARG_OPTIONS = {"-f", "-s", "-w"}
 
 # Agents this hook guards.
 READ_ONLY_AGENTS = {
-    "pf-orchestrator", "pf-reader", "pf-thinker", "pf-reviewer", "pf-tech-lead",
-    "pf-security-reviewer", "pf-architect", "pf-domain-reviewer", "pf-cloud-reader", "pf-git",
+    "pf-agt-orchestrator", "pf-reader", "pf-thinker", "pf-reviewer", "pf-agt-tech-lead",
+    "pf-security-reviewer", "pf-agt-architect", "pf-domain-reviewer", "pf-cloud-reader", "pf-agt-git",
 }
 # Agents that carry their own Bash hook (coder_guard, tester_bash). Only these pass here:
 # every other agent type, built-in or unknown, gets the full check (fail closed).
-OWN_HOOK_AGENTS = {"pf-coder", "pf-tester"}
+OWN_HOOK_AGENTS = {"pf-agt-coder", "pf-agt-tester"}
 # The one agent that may run one extra form: the whole line `python3 -I <wrapper> <plain args>`.
 CLOUD_READER = "pf-cloud-reader"
 WRAPPER = ".claude/hooks/pf_cloud_read.py"
@@ -86,12 +86,12 @@ WRAPPER_LINE = re.compile(r"^python3 -I (\S+)((?: [A-Za-z0-9_.=-]+)*)$")
 
 # The agent that publishes (IMP-054). Its git and gh write forms are decided by git_guard.py, imported
 # lazily so that a broken guard blocks this agent only; any other line gets the read-only rules.
-PF_GIT = "pf-git"
+PF_GIT = "pf-agt-git"
 
 # The agent that operates Cloud Scheduler (IMP-055). It is NOT read-only, so it is not in READ_ONLY_AGENTS: it has
 # its own set, and the drift test counts it. Its one extra form (the wrapper line) is decided by operator_guard.py,
 # imported lazily; every other line gets the read-only rules.
-OPERATOR_AGENTS = {"pf-cloud-operator"}
+OPERATOR_AGENTS = {"pf-agt-cloud-operator"}
 
 SEPARATOR_TOKENS = {"|", "&&", "||", ";"}
 # Harmless stderr redirections, removed before tokenizing.

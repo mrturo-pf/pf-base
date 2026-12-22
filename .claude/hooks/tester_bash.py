@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for pf-tester (matcher `Bash`).
+"""PreToolUse hook for pf-agt-tester (matcher `Bash`).
 
 Reads the tool call JSON from stdin and exits 2 (block) unless every command in the
 line is either read-only (the exact rules of `readonly_bash.py`, imported, not copied)
@@ -27,7 +27,7 @@ operating system lets the process write, and no PreToolUse hook can prevent that
 That gap is closed by the post-run scope check (see
 docs/agents/scope-check-proposal.md), not by this hook.
 
-SIBLING RUNNER: the owner also allows `pf-tester` to run the sibling `gcp-scheduler-runner`
+SIBLING RUNNER: the owner also allows `pf-agt-tester` to run the sibling `gcp-scheduler-runner`
 repository's tests (`<workspace>/../gcp-scheduler-runner/.venv/bin/python -m pytest`,
 `black --check`, `isort --check-only`) when every path argument is below its `test/`
 directory and at least one is given; it takes no environment prefix and no `cd`. The
@@ -283,7 +283,7 @@ def check(command: str) -> str | None:
             continue
         if not read_problem.startswith("command not allowed"):
             return read_problem  # the real reason (credentials, recursive diff...), not a vague one
-        return f"command not allowed for pf-tester: {rest[0]}"
+        return f"command not allowed for pf-agt-tester: {rest[0]}"
     return None
 
 

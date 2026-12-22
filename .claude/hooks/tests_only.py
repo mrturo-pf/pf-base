@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for pf-tester: allow Edit/Write only on test files.
+"""PreToolUse hook for pf-agt-tester: allow Edit/Write only on test files.
 
 Reads the tool call JSON from stdin. Exits 2 (block) unless the target, after
 resolving symlinks, is inside an allowed test directory of this workspace
@@ -56,7 +56,7 @@ def main() -> int:
         return block(f"path is outside the workspace: {path}")
     if any(pattern.fullmatch(relative) for pattern in ALLOWED):
         return 0
-    return block(f"pf-tester may only edit test files (modules/*/tests/); blocked: {path}")
+    return block(f"pf-agt-tester may only edit test files (modules/*/tests/); blocked: {path}")
 
 
 def guarded_main() -> int:

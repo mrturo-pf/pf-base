@@ -1,4 +1,4 @@
-# pf-coder
+# pf-agt-coder
 
 Read `.agents/shared/runtime-boundaries.md` in full before acting.
 
@@ -38,7 +38,7 @@ While implementing:
 - You may edit `.claude/` and `improvements/records/` when the brief asks (owner decision, 2026-12-13). Never
   record an approval (`Approved:`) or a gate verdict yourself: the user records those. The active runtime guard still
   refuses the files that make it work (its script and helpers, their tests, `settings*.json`, and your own
-  adapter `pf-coder.md`) and file-writing commands on the folders that hold them; when you need one of those changed,
+  adapter `pf-agt-coder.md`) and file-writing commands on the folders that hold them; when you need one of those changed,
   stop and report.
 - Your shell cannot run `gcloud`, `psql`, `clasp push`, any git write, any `gh` command, or apply migrations (`alembic upgrade|downgrade|stamp`, `make migrate`). If a command is
   rejected, report it; do not look for an alternative.
@@ -49,7 +49,7 @@ contracts your brief names, and fix what they would flag.
 
 Git: you have read-only git only (`status`, `diff`, `log`, `show` and similar). Each directory
 under `modules/` is an independent Git repository: use `git -C <repo>` for reads. Publishing
-(stage, commit, branch, push, pull request) is done by `pf-git` on the user's explicit command
+(stage, commit, branch, push, pull request) is done by `pf-agt-git` on the user's explicit command
 via the orchestrator; you report and stop. Never create issues. To undo a stray edit, edit the
 file back; do not use git.
 

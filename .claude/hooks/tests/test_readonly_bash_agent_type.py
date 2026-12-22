@@ -23,26 +23,26 @@ def run(monkeypatch, command, **extra):
     return readonly_bash.main()
 
 
-@pytest.mark.parametrize("agent", ["pf-coder", "pf-tester"])
+@pytest.mark.parametrize("agent", ["pf-agt-coder", "pf-agt-tester"])
 def test_other_subagent_is_allowed(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 0
 
 
-@pytest.mark.parametrize("agent", ["general-purpose", "Explore", "pf-unknown", "pf-coder-2", "PF-CODER"])
+@pytest.mark.parametrize("agent", ["general-purpose", "Explore", "pf-unknown", "pf-agt-coder-2", "PF-AGT-CODER"])
 def test_built_in_and_unknown_agent_is_checked(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 2
     assert run(monkeypatch, "git status", agent_type=agent) == 0
 
 
 @pytest.mark.parametrize(
-    "agent", ["pf-reader", "pf-reviewer", "pf-security-reviewer", "pf-architect", "pf-domain-reviewer"]
+    "agent", ["pf-reader", "pf-reviewer", "pf-security-reviewer", "pf-agt-architect", "pf-domain-reviewer"]
 )
 def test_read_only_agent_is_blocked(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 2
 
 
 def test_orchestrator_git_write_is_blocked(monkeypatch):
-    assert run(monkeypatch, "git -C . commit -m x", agent_type="pf-orchestrator") == 2
+    assert run(monkeypatch, "git -C . commit -m x", agent_type="pf-agt-orchestrator") == 2
 
 
 def test_plain_main_thread_is_not_guarded(monkeypatch):
@@ -53,7 +53,7 @@ def test_subagent_without_type_is_blocked(monkeypatch):
     assert run(monkeypatch, "python3 --version", agent_id="a1") == 2
 
 
-@pytest.mark.parametrize("agent", [5, None, "", ["pf-coder"]])
+@pytest.mark.parametrize("agent", [5, None, "", ["pf-agt-coder"]])
 def test_invalid_agent_type_is_blocked(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 2
 
@@ -83,7 +83,7 @@ def test_cloud_reader_wrapper_line_rejects_shell_tricks(monkeypatch, suffix):
     assert run(monkeypatch, wrapper_line("run-services-list") + suffix, agent_type="pf-cloud-reader") == 2
 
 
-@pytest.mark.parametrize("agent", ["pf-reader", "pf-orchestrator", "general-purpose", "Explore", "pf-unknown"])
+@pytest.mark.parametrize("agent", ["pf-reader", "pf-agt-orchestrator", "general-purpose", "Explore", "pf-unknown"])
 def test_other_agents_cannot_run_the_wrapper(monkeypatch, agent):
     assert run(monkeypatch, wrapper_line("run-services-list"), agent_type=agent) == 2
 

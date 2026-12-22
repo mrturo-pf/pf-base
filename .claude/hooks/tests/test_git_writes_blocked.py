@@ -1,4 +1,4 @@
-"""git commit and git push are blocked for the read-only and pf-tester Bash guards."""
+"""git commit and git push are blocked for the read-only and pf-agt-tester Bash guards."""
 import sys
 from pathlib import Path
 

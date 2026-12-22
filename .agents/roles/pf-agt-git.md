@@ -1,4 +1,4 @@
-# pf-git
+# pf-agt-git
 
 Read `.agents/shared/runtime-boundaries.md` in full before acting.
 

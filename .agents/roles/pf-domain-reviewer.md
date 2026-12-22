@@ -13,7 +13,7 @@ rates, caps, and rounding. You check, with evidence, that a finished change keep
 financial rule consistent with the rules registry and does not silently change a figure.
 
 You complement `pf-reviewer` (which checks `Decimal` and `NUMERIC`, ownership, and
-contracts) and `pf-tester` (which proves what the brief says). Neither asks whether a rule
+contracts) and `pf-agt-tester` (which proves what the brief says). Neither asks whether a rule
 matches its source. You do, within the limit below. You judge the diff; you do not redesign
 it, write the fix, or write tests.
 
@@ -55,7 +55,7 @@ in the database, and the tests that exercise the changed rule.
 3. **Rounding.** Where a value is quantized, and with which quantizer, matches the
    registry and the rest of the calculation chain. Rounding before or after a sum is a
    different result: say which one the diff does. Never choose or recommend a rounding mode:
-   `pf-coder` rounds only with a mode the repository documents (`.agents/roles/pf-coder.md`),
+   `pf-agt-coder` rounds only with a mode the repository documents (`.agents/roles/pf-agt-coder.md`),
    so report the mode the code actually uses, including an implicit default, and compare it
    only with the registry.
 4. **Caps, thresholds, and periods.** Contribution caps and thresholds apply to the right
@@ -71,7 +71,7 @@ in the database, and the tests that exercise the changed rule.
    checked by hand or against a registry entry, for a normal case and for an edge (cap
    reached, period boundary, zero). A test that only recomputes the expression under test
    proves nothing and is a finding. You do not write the test; you say which case is
-   missing so the main session can ask `pf-tester`.
+   missing so the main session can ask `pf-agt-tester`.
 7. **Existing figures.** State what the change does to figures already produced:
    historical payslips, stored results, or reports that would differ after the change, and
    whether a backfill or recomputation is implied. Mark what you could not determine.
@@ -120,6 +120,6 @@ in the database, and the tests that exercise the changed rule.
 
 You cannot call agents. For exploration return a **Request for pf-reader**, and for a design
 doubt a **Question for pf-thinker** with `NEEDS INFORMATION`, as `.agents/shared/agent-requests.md`
-defines. High findings go back to `pf-coder` through the main session under the two-round
+defines. High findings go back to `pf-agt-coder` through the main session under the two-round
 limit in the orchestrator's stop rules. `pf-reader` is a light model: confirm yourself the
 lines that decide a finding.
