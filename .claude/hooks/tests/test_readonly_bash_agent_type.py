@@ -35,7 +35,7 @@ def test_built_in_and_unknown_agent_is_checked(monkeypatch, agent):
 
 
 @pytest.mark.parametrize(
-    "agent", ["pf-reader", "pf-reviewer", "pf-security-reviewer", "pf-agt-architect", "pf-domain-reviewer"]
+    "agent", ["pf-agt-code-explorer", "pf-agt-diff-reviewer", "pf-agt-sec-reviewer", "pf-agt-architect", "pf-agt-finance-reviewer"]
 )
 def test_read_only_agent_is_blocked(monkeypatch, agent):
     assert run(monkeypatch, "python3 --version", agent_type=agent) == 2
@@ -64,8 +64,8 @@ def wrapper_line(*words):
 
 
 def test_cloud_reader_may_run_only_the_wrapper_line(monkeypatch):
-    assert run(monkeypatch, wrapper_line("run-services-list", "--region=us-central1"), agent_type="pf-cloud-reader") == 0
-    assert run(monkeypatch, "git status", agent_type="pf-cloud-reader") == 0
+    assert run(monkeypatch, wrapper_line("run-services-list", "--region=us-central1"), agent_type="pf-agt-cloud-auditor") == 0
+    assert run(monkeypatch, "git status", agent_type="pf-agt-cloud-auditor") == 0
 
 
 @pytest.mark.parametrize("line", [
@@ -75,18 +75,18 @@ def test_cloud_reader_may_run_only_the_wrapper_line(monkeypatch):
     "gcloud run services list",
 ])
 def test_cloud_reader_cannot_run_anything_else(monkeypatch, line):
-    assert run(monkeypatch, line, agent_type="pf-cloud-reader") == 2
+    assert run(monkeypatch, line, agent_type="pf-agt-cloud-auditor") == 2
 
 
 @pytest.mark.parametrize("suffix", ["; ls", " && id", " | cat", " > /tmp/x", " $(id)", " `id`", " \"a b\"", " *", " ~"])
 def test_cloud_reader_wrapper_line_rejects_shell_tricks(monkeypatch, suffix):
-    assert run(monkeypatch, wrapper_line("run-services-list") + suffix, agent_type="pf-cloud-reader") == 2
+    assert run(monkeypatch, wrapper_line("run-services-list") + suffix, agent_type="pf-agt-cloud-auditor") == 2
 
 
-@pytest.mark.parametrize("agent", ["pf-reader", "pf-agt-orchestrator", "general-purpose", "Explore", "pf-unknown"])
+@pytest.mark.parametrize("agent", ["pf-agt-code-explorer", "pf-agt-orchestrator", "general-purpose", "Explore", "pf-unknown"])
 def test_other_agents_cannot_run_the_wrapper(monkeypatch, agent):
     assert run(monkeypatch, wrapper_line("run-services-list"), agent_type=agent) == 2
 
 
 def test_cloud_reader_cannot_read_the_token_directory(monkeypatch):
-    assert run(monkeypatch, "cat ~/.config/pf-agent-gcloud/token", agent_type="pf-cloud-reader") == 2
+    assert run(monkeypatch, "cat ~/.config/pf-agent-gcloud/token", agent_type="pf-agt-cloud-auditor") == 2

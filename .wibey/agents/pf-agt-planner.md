@@ -1,7 +1,7 @@
 ---
-name: pf-reader
+name: pf-agt-planner
 description: |
-  PF pf-reader agent for the PF ecosystem. Invoke when the PF task matches this role.
+  PF pf-agt-planner agent for the PF ecosystem. Invoke when the PF task matches this role.
 tools: Read, Glob, Grep, Bash
 model: inherit
 permissionMode: default
@@ -9,5 +9,5 @@ permissionMode: default
 
 # Shared PF role
 
-Read `.agents/roles/pf-reader.md` in full before acting.
+Read `.agents/roles/pf-agt-planner.md` in full before acting.
 The shared file is the single source of truth for behavior and output.

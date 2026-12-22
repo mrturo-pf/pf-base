@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only GCP wrapper for the pf-cloud-reader agent (IMP-053).
+"""Read-only GCP wrapper for the pf-agt-cloud-auditor agent (IMP-053).
 
 Usage: python3 -I pf_cloud_read.py <verb> [args]. Only the verbs in VERBS and the fixed
 queries in NEON_QUERIES run; every other word is refused. It starts gcloud from a clean environment, pinned to a dedicated

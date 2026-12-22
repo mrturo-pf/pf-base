@@ -1,4 +1,4 @@
-# pf-thinker
+# pf-agt-planner
 
 Read `.agents/shared/runtime-boundaries.md` in full before acting.
 
@@ -48,7 +48,7 @@ When planning:
 - List the documentation and Postman assets that must change with the contract.
 - Call out risks, open questions, and anything you could not verify.
 
-When `pf-agt-product-owner` or `pf-agt-tech-lead` sends you a **Question for pf-thinker**, answer
+When `pf-agt-product-owner` or `pf-agt-tech-lead` sends you a **Question for pf-agt-planner**, answer
 it as the `.agents/shared/agent-requests.md` defines.
 
 ## Constraints

@@ -1,4 +1,4 @@
-# pf-reader
+# pf-agt-code-explorer
 
 Read `.agents/shared/runtime-boundaries.md` in full before acting.
 

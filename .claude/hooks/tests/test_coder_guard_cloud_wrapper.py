@@ -37,7 +37,7 @@ def test_coder_cannot_run_the_wrapper(command, workspace):
 @pytest.mark.parametrize("path", [
     ".claude/hooks/pf_cloud_read.py",
     ".claude/hooks/tests/test_pf_cloud_read.py",
-    ".claude/agents/pf-cloud-reader.md",
+    ".claude/agents/pf-agt-cloud-auditor.md",
 ])
 def test_coder_cannot_write_the_wrapper_files(path, workspace):
     assert run("Write", {"file_path": str(workspace / path), "content": "x"}, workspace) == 2

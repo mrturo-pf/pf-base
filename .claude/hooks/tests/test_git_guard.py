@@ -270,7 +270,7 @@ def test_pf_git_end_to_end(ws):
     assert run_hook(ws, f"git -C {ws} add -- `id`").returncode == 2
 
 
-@pytest.mark.parametrize("agent_type", ["general-purpose", "Explore", "pf-reader", "pf-cloud-reader", "pf-reviewer", "unknown-agent"])
+@pytest.mark.parametrize("agent_type", ["general-purpose", "Explore", "pf-agt-code-explorer", "pf-agt-cloud-auditor", "pf-agt-diff-reviewer", "unknown-agent"])
 def test_no_other_agent_reaches_the_write_forms(ws, agent_type):
     (ws / "c.txt").write_text("c")
     for line in (f"git -C {ws} add -- c.txt", f"git -C {ws} {PUSH}", GH, f"git -C {ws} commit -m x"):
@@ -291,7 +291,7 @@ def test_a_broken_git_guard_blocks_pf_git_only(ws, tmp_path):
     env = {"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(ws)}
     done = subprocess.run([sys.executable, "-I", str(copy / "readonly_bash.py")], input=json.dumps(payload), capture_output=True, text=True, env=env)
     assert done.returncode == 2 and "internal error" in done.stderr
-    payload["agent_type"] = "pf-reader"
+    payload["agent_type"] = "pf-agt-code-explorer"
     payload["tool_input"]["command"] = "ls"
     done = subprocess.run([sys.executable, "-I", str(copy / "readonly_bash.py")], input=json.dumps(payload), capture_output=True, text=True, env=env)
     assert done.returncode == 0
@@ -304,7 +304,7 @@ def test_a_hash_inside_a_word_cannot_hide_the_rest_of_the_line(ws):
                  f"{GH}#; gh pr merge 1"):
         assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
     assert run_hook(ws, f"git -C {ws} fetch origin#; git push --force origin main").returncode == 2
-    assert run_hook(ws, "ls a#; rm -rf x", "pf-reader").returncode == 2
+    assert run_hook(ws, "ls a#; rm -rf x", "pf-agt-code-explorer").returncode == 2
     assert run_hook(ws, "cat a#; touch b", "general-purpose").returncode == 2
 
 
@@ -433,7 +433,7 @@ def test_gh_run_list_end_to_end(ws):
     assert run_hook(ws, RUN + " --jq .").returncode != 0
     for neighbour in ("gh run view 1 --repo mrturo-pf/pf-base", "gh run cancel 1 --repo mrturo-pf/pf-base"):
         assert run_hook(ws, neighbour).returncode != 0, neighbour
-    assert run_hook(ws, RUN, agent_type="pf-reader").returncode != 0
+    assert run_hook(ws, RUN, agent_type="pf-agt-code-explorer").returncode != 0
 
 
 ISSUE = "gh issue {} --repo mrturo-pf/pf-base"
@@ -519,4 +519,4 @@ def test_gh_issue_end_to_end(ws):
     assert asked.returncode == 0 and decision["permissionDecision"] == "ask"
     assert run_hook(ws, ISSUE.format("delete 1")).returncode == 2
     assert run_hook(ws, ISSUE.format("view 1")).returncode == 2
-    assert run_hook(ws, ISSUE.format("pin 1"), agent_type="pf-reader").returncode == 2
+    assert run_hook(ws, ISSUE.format("pin 1"), agent_type="pf-agt-code-explorer").returncode == 2

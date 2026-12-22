@@ -100,7 +100,7 @@ def test_edit_allows_relative_path_from_cwd(workspace):
         ".claude/hooks/tests/test_hooks.py",
         ".claude/hooks/tests/conftest.py",
         ".claude/hooks/shlex.py",
-        ".claude/agents/pf-reader.md",
+        ".claude/agents/pf-agt-code-explorer.md",
         ".claude/agents/pf-agt-tester.md",
         ".claude/hooks/tests/test_coder_guard.py",
         ".claude/hooks/tests/test_coder_guard_gh.py",

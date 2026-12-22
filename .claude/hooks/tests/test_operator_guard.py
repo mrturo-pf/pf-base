@@ -73,7 +73,7 @@ def test_unknown_alias_denies_before_asking(monkeypatch):
     assert run(monkeypatch, LINE, permission_mode="default") == 2
 
 
-@pytest.mark.parametrize("agent", ["pf-cloud-reader", "pf-reader", "pf-agt-git", "general-purpose"])
+@pytest.mark.parametrize("agent", ["pf-agt-cloud-auditor", "pf-agt-code-explorer", "pf-agt-git", "general-purpose"])
 def test_other_agents_cannot_run_the_wrapper(monkeypatch, agent):
     payload = {"tool_input": {"command": LINE}, "agent_type": agent, "permission_mode": "default"}
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))

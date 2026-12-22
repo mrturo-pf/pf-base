@@ -1,4 +1,4 @@
-# pf-reviewer
+# pf-agt-diff-reviewer
 
 Read `.agents/shared/runtime-boundaries.md` in full before acting.
 
@@ -40,8 +40,8 @@ Check, in this order:
    direct Cloud Run URLs published as consumer endpoints.
 5. Safety: no secrets, tokens, request bodies, or sensitive data in code, logs, or
    fixtures; no silent fallbacks; `/user/internal/*` never exposed through the gateway.
-   When the diff matches `.agents/shared/security-triggers.md`, `pf-security-reviewer` reviews
-   it in depth in parallel, and `pf-domain-reviewer` does the same for a financial rule
+   When the diff matches `.agents/shared/security-triggers.md`, `pf-agt-sec-reviewer` reviews
+   it in depth in parallel, and `pf-agt-finance-reviewer` does the same for a financial rule
    (`.agents/shared/domain-triggers.md`); keep this item as the broad check and do not duplicate it.
 6. Tests: they verify behavior, not implementation, and follow the repository's test
    policy. Flag tests that cannot fail.

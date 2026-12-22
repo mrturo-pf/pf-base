@@ -8,7 +8,7 @@ This directory is the portable source layer for the PF agent roster.
 - `.claude/agents/` is a thin Claude Code adapter and retains Claude hooks.
 - `.wibey/agents/` is a thin project-scoped Code Puppy adapter.
 
-`pf-cloud-reader`, `pf-agt-cloud-operator` and `pf-agt-git` are Claude-only: they have no Code Puppy adapter until
+`pf-agt-cloud-auditor`, `pf-agt-cloud-operator` and `pf-agt-git` are Claude-only: they have no Code Puppy adapter until
 enforcement exists there.
 
 Edit only `.agents/roles/` and regenerate both runtime adapters:
@@ -40,9 +40,9 @@ still use the old names; this table is how to read them.
 | `pf-coder` | `pf-agt-coder` | 1, done |
 | `pf-git` | `pf-agt-git` | 1, done |
 | `pf-cloud-operator` | `pf-agt-cloud-operator` | 1, done |
-| `pf-reviewer` | `pf-agt-diff-reviewer` | 2, planned |
-| `pf-security-reviewer` | `pf-agt-sec-reviewer` | 2, planned |
-| `pf-domain-reviewer` | `pf-agt-finance-reviewer` | 2, planned |
-| `pf-reader` | `pf-agt-code-explorer` | 2, planned |
-| `pf-cloud-reader` | `pf-agt-cloud-auditor` | 2, planned |
-| `pf-thinker` | `pf-agt-planner` | 2, planned |
+| `pf-reviewer` | `pf-agt-diff-reviewer` | 2, done |
+| `pf-security-reviewer` | `pf-agt-sec-reviewer` | 2, done |
+| `pf-domain-reviewer` | `pf-agt-finance-reviewer` | 2, done |
+| `pf-reader` | `pf-agt-code-explorer` | 2, done |
+| `pf-cloud-reader` | `pf-agt-cloud-auditor` | 2, done |
+| `pf-thinker` | `pf-agt-planner` | 2, done |

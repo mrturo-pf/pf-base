@@ -12,7 +12,7 @@ restate it.
 A change that triggers any Level L item is Level L regardless of its size. A reviewer who
 finds that a lower-level change triggers one says so, and the user re-levels it.
 
-A Level S change is **trivial**, and may skip `pf-reviewer`, only when it consists
+A Level S change is **trivial**, and may skip `pf-agt-diff-reviewer`, only when it consists
 exclusively of the categories that need no artificial tests in the last bullet of
 [Shared rules](../../AGENTS.md#shared-rules): documentation-only, formatting-only, mechanical refactors,
 and generated files.
