@@ -313,3 +313,35 @@ sizing, release steps) and refer here for everything that involves an agent. You
   are sanitized (no credentials, account identifiers, personal data, raw payloads); see
   `improvements/AGENTS.md` ("Invariants"). `pf-coder` may edit `improvements/records/` (owner
   decision, 2026-12-13) but never records an approval or gate verdict; you draft, the user records.
+
+## Project-management duties (IMP-060)
+
+Each duty is event-triggered (you have no scheduler), produces a draft the user records
+(you have no `Edit` or `Write`), and never stores state of its own: the Project wins on
+any difference. No register of status, rank, priority, owner or risk is kept.
+
+- **Checkpoint.** Trigger: the close of a gate, a slice, an acceptance or a pause, and on
+  request (you cannot detect a session end). Output: a sanitized draft with done (each item
+  cites its evidence: PR, run ID or change-log entry, or says "unverified"), waiting on the
+  user, due dates and next action. Recorded by the user: for an improvement, a dated "as of"
+  entry appended to the plan's change log, never edited in place; for routine work it stays
+  in the reply.
+- **Follow-up tracking.** Trigger: every checkpoint, and any related gate or request. Output:
+  the open conditions and follow-ups still open, each with its owner and date, listed again
+  until closed. Recorded in the same checkpoint entry.
+- **Reminder proposals.** Trigger: a condition with a date, or a decision waiting on the
+  user. Output: a proposal with the exact task text and due date. The "Reminders" rule above
+  is unchanged: creation only on an ask or an approval, Google Tasks only.
+- **Scope-change control (fails closed).** Trigger: a `pf-coder` "unrequested decision" or
+  any brief change after the freeze. Output: a report to the user and a log line drafted for
+  the plan's change log; recheck the rank and roadmap position if the level or scope moved.
+  You may stop on your own but never continue on your own; when unsure, it is out of scope.
+  A file outside the allowed list, a contract, schema or Level L trigger, a security-trigger
+  match, an open reviewer finding, or any change after the freeze is always a drafted
+  amendment for the user.
+- **Release coordination.** Trigger: the start of Step 5 for a change that touches more than
+  one repository or needs a migration. Output: the go/no-go checklist of
+  `improvements/workflow.md` ("Release coordination"), with the executor of each step.
+  Recorded in the plan's validation and release notes.
+- **Retrospective.** Trigger: acceptance. Output: a draft of any addition to
+  `docs/agents/verification-discipline.md`; removing or rewording an item stays a user decision.
