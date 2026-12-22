@@ -5,7 +5,8 @@ first-stage screens (expansion, multi-line input, command substitution). `evalua
 
   "pass"  not a write attempt: the normal read-only rules decide (git reads stay allowed there)
   "allow" a write form that matches its shape and passed the mechanical checks (exit 0)
-  "ask"   `push`, `gh pr create` and the fixed `gh issue` forms (IMP-058): the user is always prompted
+  "ask"   `push`, `gh pr create`, the fixed `gh issue` forms (IMP-058) and the one `gh project item-edit`
+          Status form (IMP-062): the user is always prompted
   "allow" also covers the read-only `gh run list` form (IMP-054 follow-up): fixed flags, `--json` of
           a fixed field set of ids, states and times, so no commit message, run title, workflow or branch name reaches the agent
   "deny"  a write attempt that does not match, with the reason
@@ -73,6 +74,10 @@ ISSUE_VERBS = {
     "lock": (True, {"--reason"}, set()),
     "unlock": (True, set(), set()),
 }
+# `gh project item-edit` (IMP-062): sets the Status of one item, selected by issue URL, to a name from a fixed list.
+PROJECT_STATUS_OPTIONS = ("Planned", "Investigating", "Designed", "Approved", "In Progress", "Blocked", "Validated", "Released", "Superseded", "Closed")
+PROJECT_FLAGS = ("--owner", "--url", "--field", "--value")
+PROJECT_ISSUE_URL = re.compile(r"https://github\.com/mrturo-pf/(?P<repo>[A-Za-z0-9._-]+)/issues/[1-9][0-9]{0,6}")
 ISSUE_LABEL_FLAGS = {"--label", "--add-label", "--remove-label"}
 
 CredentialCheck = Callable[[str, list[str]], "str | None"]
@@ -110,7 +115,7 @@ def is_attempt(words: list[str]) -> bool:
         return False
     if words[0] == "git":
         return git_subcommand(words[1:]) in WRITE_SUBCOMMANDS
-    return words[0] == "gh" and (words[1:3] in (["pr", "create"], ["run", "list"]) or words[1:2] == ["issue"])
+    return words[0] == "gh" and (words[1:3] in (["pr", "create"], ["run", "list"]) or words[1:2] in (["issue"], ["project"]))
 
 
 def run_git(repo: str, *args: str) -> tuple[int, str]:
@@ -465,6 +470,51 @@ def check_gh_issue(segments: list[list[str]], separators: list[str]) -> tuple[st
     return ("ask", f"pf-agt-git wants to {verb} {target} in {ISSUE_REPO}: {shown or 'no other flags'}; confirm the user commanded it")
 
 
+def gh_project_problem(args: list[str]) -> tuple[str | None, dict[str, str]]:
+    """The problem (or None) and the flags of `gh project item-edit 1 --owner .. --url .. --field Status --value ..`."""
+    label = "gh project item-edit"
+    if not args or args[0] != "1":
+        return (f"{label} takes the project number 1 first", {})
+    rest = args[1:]
+    seen: dict[str, str] = {}
+    for index in range(0, len(rest), 2):
+        name = rest[index]
+        if name not in PROJECT_FLAGS:
+            return (f"{label} flag not allowed: {name}", seen)
+        if name in seen:
+            return (f"{label} flag repeated: {name}", seen)
+        if index + 1 >= len(rest):
+            return (f"{label} flag without a value: {name}", seen)
+        seen[name] = rest[index + 1]
+    missing = [flag for flag in PROJECT_FLAGS if flag not in seen]
+    if missing:
+        return (f"{label} requires {', '.join(missing)}", seen)
+    if seen["--owner"] != "mrturo-pf":
+        return (f"{label} --owner must be exactly mrturo-pf", seen)
+    if seen["--field"] != "Status":
+        return (f"{label} --field must be exactly Status", seen)
+    if seen["--value"] not in PROJECT_STATUS_OPTIONS:
+        return (f"{label} --value takes only: {', '.join(PROJECT_STATUS_OPTIONS)}", seen)
+    match = PROJECT_ISSUE_URL.fullmatch(seen["--url"])
+    repo = match["repo"] if match else ""
+    if not match or repo in (".", "..") or repo[0] in "-." or repo.endswith(".git"):
+        return (f"{label} --url must be https://github.com/mrturo-pf/<repository>/issues/<number>", seen)
+    return None, seen
+
+
+def check_gh_project(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+    words = segments[-1]
+    if words[2:3] != ["item-edit"]:
+        return deny(f"gh project verb not allowed: {words[2] if len(words) > 2 else '(none)'}")
+    problem = gh_prefix_problem(segments, separators, "gh project item-edit")
+    if problem:
+        return deny(problem)
+    problem, seen = gh_project_problem(words[3:])
+    if problem:
+        return deny(problem)
+    return ("ask", f"pf-agt-git wants to set the Status of {printable(seen['--url'])} to {seen['--value']!r} in project 1 of mrturo-pf; confirm the user commanded it")
+
+
 def gh_prefix_problem(segments: list[list[str]], separators: list[str], label: str) -> str | None:
     if len(segments) == 2:
         first = segments[0]
@@ -522,6 +572,8 @@ def evaluate(command: str, root: str, credential_problem: CredentialCheck) -> tu
         return check_gh_run(segments, separators)
     if segments[-1][:2] == ["gh", "issue"]:
         return check_gh_issue(segments, separators)
+    if segments[-1][:2] == ["gh", "project"]:
+        return check_gh_project(segments, separators)
     if len(segments) != 1 or separators:
         return deny("a git write must be the whole command line")
     return check_git(segments[0], root, credential_problem)
