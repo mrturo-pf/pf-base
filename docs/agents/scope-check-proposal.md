@@ -19,7 +19,7 @@ to let the agent finish when they differ.
 | --- | --- |
 | `pf-agt-code-explorer`, `pf-agt-planner`, `pf-agt-diff-reviewer`, `pf-agt-tech-lead` | none |
 | `pf-agt-product-owner` | none (it has no shell and no write tool, so this is a sanity check) |
-| `pf-agt-tester` | files under the test directories only (`modules/*/tests/`, `modules/pf-svc-common/scripts/tests/`) |
+| `pf-agt-tester` | files under the test directories only (`modules/*/tests/`, `modules/pf-svc-common/scripts/tests/`, `scripts/quality/tests/`) |
 | `pf-agt-coder` | the files listed in its brief, and never the guard files under `.claude/` |
 
 ## What the official documentation says

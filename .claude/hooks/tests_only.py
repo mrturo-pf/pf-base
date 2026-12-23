@@ -14,6 +14,8 @@ import sys
 ALLOWED = (
     re.compile(r"modules/[^/]+/tests/.+"),
     re.compile(r"modules/pf-svc-common/scripts/tests/.+"),
+    # pf-base evidence-script tests (IMP-064); the scripts themselves stay outside the tester scope.
+    re.compile(r"scripts/quality/tests/.+"),
     # pytest conftest next to pyproject.toml (modules/pf-svc-reference/conftest.py).
     re.compile(r"modules/[^/]+/conftest\.py"),
 )

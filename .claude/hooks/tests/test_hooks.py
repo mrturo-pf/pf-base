@@ -353,6 +353,12 @@ def workspace(tmp_path):
     (root / "modules/pf-svc-income/tests").mkdir(parents=True)
     (root / "modules/pf-svc-income/src").mkdir(parents=True)
     (root / "modules/pf-svc-common/scripts/tests").mkdir(parents=True)
+    (root / "scripts/quality/tests").mkdir(parents=True)
+    (root / "scripts/quality/detect-secrets.py").write_text("x = 1\n")
+    (root / "scripts/quality/tests/link_to_script.py").symlink_to(
+        root / "scripts/quality/detect-secrets.py"
+    )
+    (root / "scripts/quality/tests_evil").mkdir()
     (root / "modules/pf-svc-income/tests/link_to_src").symlink_to(
         root / "modules/pf-svc-income/src"
     )
@@ -382,6 +388,7 @@ def run_tests_only(path: str, root: Path | None) -> int:
         "modules/pf-svc-income/tests/acceptance/test_y.py",
         "modules/pf-svc-income/tests/contract/sub/z.py",
         "modules/pf-svc-common/scripts/tests/test_check_docs.py",
+        "scripts/quality/tests/test_detect_secrets.py",
         "modules/pf-sheets/tests/domain.test.js",
         "modules/pf-svc-income/conftest.py",
     ],
@@ -404,6 +411,12 @@ def test_tests_only_allows_relative_path_from_root(workspace):
         "modules/pf-svc-income/tests",
         "modules/pf-svc-income/pyproject.toml",
         ".claude/hooks/tests_only.py",
+        "scripts/quality/detect-secrets.py",
+        "scripts/quality/tests",
+        "scripts/quality/tests/../detect-secrets.py",
+        "scripts/other/tests/test_x.py",
+        "scripts/quality/tests/link_to_script.py",
+        "scripts/quality/tests_evil/x.py",
         "AGENTS.md",
         "modules/pf-sheets/src/domain/index.js",
         "modules/pf-sheets/jest.config.js",
