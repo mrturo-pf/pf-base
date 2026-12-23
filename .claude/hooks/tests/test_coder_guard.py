@@ -494,6 +494,8 @@ def contract_workspace(workspace):
     for directory in ("tests/contract", "tests/acceptance", "tests/unit", "tests/contracts", "src"):
         (income / directory).mkdir(parents=True, exist_ok=True)
     (income / "src/link_to_contract").symlink_to(income / "tests/contract")
+    for directory in ("scripts/quality/tests", "scripts/quality/tests_evil"):
+        (workspace / directory).mkdir(parents=True, exist_ok=True)
     return workspace
 
 
@@ -517,6 +519,9 @@ def edit_stderr(tool, path, root):
         "modules/pf-svc-income/src/link_to_contract/a.py",
         "modules/pf-svc-income/tests/unit/../contract/a.py",
         "modules/pf-svc-income/Tests/Contract/a.py",
+        "scripts/quality/tests/test_detect_secrets.py",
+        "scripts/quality/tests/sub/new.py",
+        "scripts/quality/tests/../tests/a.py",
     ],
 )
 def test_edit_blocks_contract_and_acceptance_tests(contract_workspace, tool, relative):
@@ -534,6 +539,8 @@ def test_edit_blocks_contract_and_acceptance_tests(contract_workspace, tool, rel
         "modules/pf-svc-income/tests/contract_helpers.py",
         "modules/pf-svc-income/src/contract/a.py",
         "modules/pf-svc-income/src/app.py",
+        "scripts/quality/detect-secrets.py",
+        "scripts/quality/tests_evil/a.py",
     ],
 )
 def test_edit_allows_lookalikes_and_other_tests(contract_workspace, tool, relative):

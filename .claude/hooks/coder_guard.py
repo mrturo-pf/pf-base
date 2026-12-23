@@ -41,7 +41,7 @@ that apply migrations, listed above. Writing a migration file (`alembic revision
 allowed.
 
 Contract and acceptance tests belong to pf-agt-tester: `modules/*/tests/contract/` and
-`modules/*/tests/acceptance/` can be read and run but not written (Edit/Write tools,
+`modules/*/tests/acceptance/` (and `scripts/quality/tests/`) can be read and run but not written (Edit/Write tools,
 redirections, file-writing commands, `git checkout|restore|rm|mv`). Path matching uses
 realpath and casefold. Pathspec magic (`:`-prefixed) and `--pathspec-from-file` on those
 git subcommands fail closed because the hook cannot resolve them.
@@ -98,7 +98,8 @@ GIT_ALLOWED = {
 GIT_GLOBAL_SAFE = {"--no-pager", "-P", "--no-optional-locks"}
 # --no-index reads any directory, ignoring .gitignore and the credential name checks.
 GIT_BLOCKED_PREFIXES = ("--output", "--open-files-in-pager", "--no-index")
-CONTRACT_DIR = re.compile(r"^modules/[^/]+/tests/(?:contract|acceptance)(?:/|$)")
+# `scripts/quality/tests/` holds the pf-base evidence-script tests (IMP-064), written by pf-agt-tester.
+CONTRACT_DIR = re.compile(r"^(?:modules/[^/]+/tests/(?:contract|acceptance)|scripts/quality/tests)(?:/|$)")
 CONTRACT_MESSAGE = "contract and acceptance tests belong to pf-agt-tester; pf-agt-coder may read and run them but not write"
 CLASP_ALLOWED = {"status", "pull", "deployments", "versions", "logs", "help"}
 CLASP_SAFE_FLAGS = {"--version", "-v", "--help", "-h"}

@@ -23,7 +23,8 @@ Rules:
   the owner's explicit approval for that change. Without it, stop and report; do not edit the test to make it pass.
 - Never include secrets, tokens, or sensitive personal data in tests or fixtures.
 - You may only create or edit test files: `modules/*/tests/` (for `pf-sheets` that is
-  `tests/*.test.js`) and `modules/pf-svc-common/scripts/tests/`. One owner-approved exception outside the workspace:
+  `tests/*.test.js`), `modules/pf-svc-common/scripts/tests/` and `scripts/quality/tests/` (`pf-base`,
+  IMP-064). One owner-approved exception outside the workspace:
   `.py` files under the sibling `../gcp-scheduler-runner/test/`, which you may also run with
   that repository's `.venv/bin/python -m pytest`, `black --check`, and `isort --check-only`.
   The guard accepts only the absolute form (`<workspace>/../gcp-scheduler-runner/.venv/bin/python -m pytest -q
