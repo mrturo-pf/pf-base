@@ -603,3 +603,115 @@ def test_gh_project_item_edit_end_to_end(ws):
     assert run_hook(ws, project_line() + " --clear").returncode == 2
     assert run_hook(ws, "gh project item-delete 1 --owner mrturo-pf").returncode == 2
     assert run_hook(ws, project_line(), agent_type="pf-agt-code-explorer").returncode == 2
+
+
+# IMP-065: `gh project item-add` adds one pf-base Issue to Project 1, and `item-edit --field "Queue rank" --number N` sets its rank.
+RANK_URL = "https://github.com/mrturo-pf/pf-base/issues/152"
+
+
+def add_line(url=RANK_URL):
+    return f"gh project item-add 1 --owner mrturo-pf --url {url}"
+
+
+def rank_line(url=RANK_URL, number="42"):
+    return f'gh project item-edit 1 --owner mrturo-pf --url {url} --field "Queue rank" --number {number}'
+
+
+def test_gh_project_item_add_asks_and_names_the_action_and_url(ws):
+    for line in (add_line(), f"{PROJECT_UNSET} && " + add_line()):
+        kind, reason = git_guard.evaluate(line, str(ws), credential_problem)
+        assert kind == "ask" and RANK_URL in reason and "add" in reason and "project 1" in reason, line
+
+
+@pytest.mark.parametrize("number", ["1", "7", "42", "99", "100", "999"])
+def test_gh_project_queue_rank_asks_and_names_the_rank_and_url(ws, number):
+    for line in (rank_line(number=number), f"{PROJECT_UNSET} && " + rank_line(number=number)):
+        kind, reason = git_guard.evaluate(line, str(ws), credential_problem)
+        assert kind == "ask" and RANK_URL in reason and f"Queue rank to {number}" in reason, line
+
+
+def test_gh_project_queue_rank_accepts_an_unquoted_single_quoted_or_flag_reordered_form(ws):
+    for line in (
+        f"gh project item-edit 1 --owner mrturo-pf --url {RANK_URL} --field 'Queue rank' --number 5",
+        f'gh project item-edit 1 --number 5 --field "Queue rank" --url {RANK_URL} --owner mrturo-pf',
+    ):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "ask", line
+
+
+@pytest.mark.parametrize("number", ["0", "-1", "1.5", "", "01", "007", "1000", "9999", "abc", "1e2", "+5", " 5", "5 ", "0x10", "５", "5;ls", "$(id)", "`id`", "*"])
+def test_gh_project_queue_rank_refuses_a_bad_rank(ws, number):
+    assert git_guard.evaluate(rank_line(number=repr(number) if number else '""'), str(ws), credential_problem)[0] == "deny", number
+
+
+def test_gh_project_item_add_refuses_other_shapes(ws):
+    ok = add_line()
+    refused = [
+        ok.replace("item-add 1", "item-add 2"), ok.replace("item-add 1", "item-add"), ok.replace("--owner mrturo-pf", "--owner other"),
+        ok.replace("--owner mrturo-pf", "--owner @me"), ok.replace("--owner mrturo-pf", "--owner=mrturo-pf"), ok.replace("--url ", "--url="),
+        ok.replace(" --owner mrturo-pf", ""), ok.replace(f" --url {RANK_URL}", ""),  # item-add without --url is refused
+        ok + " --url " + RANK_URL, ok + " --owner mrturo-pf",
+        ok + " --field Status", ok + " --value Released", ok + " --number 1", ok + ' --field "Queue rank"', ok + " --text t", ok + " --date 2026-01-01",
+        ok + " --clear", ok + " --id PVTI_x", ok + " --project-id PVT_x", ok + " --field-id PVTF_x", ok + " --format json", ok + " --jq .", ok + " --template x",
+        ok + " -q .", ok + " -t x", ok + " -f x", ok + " extra", ok + " --web",
+        ok + " #x", ok + "\x00", ok + " --url\x00",
+        ok + " && ls", f"echo x | {ok}", f"{ok} > out", f"cd x && {ok}", f"unset FOO && {ok}", f"{ok} ; {ok}", f"{ok} $(id)", f"{ok} `id`",
+    ]
+    for line in refused:
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+
+
+def test_gh_project_queue_rank_refuses_other_shapes(ws):
+    ok = rank_line()
+    refused = [
+        ok.replace("item-edit 1", "item-edit 2"), ok.replace("item-edit 1", "item-edit"), ok.replace("--owner mrturo-pf", "--owner other"),
+        ok.replace("--owner mrturo-pf", "--owner=mrturo-pf"), ok.replace("--url ", "--url="), ok.replace("--number ", "--number="),
+        ok.replace('--field "Queue rank"', '--field="Queue rank"'), ok.replace('"Queue rank"', "Queue rank"),  # unquoted: two words, so an extra argument
+        ok.replace('"Queue rank"', '"queue rank"'), ok.replace('"Queue rank"', '"Queue Rank"'), ok.replace('"Queue rank"', '"Queue  rank"'), ok.replace('"Queue rank"', '"Queue rank "'),
+        ok.replace('"Queue rank"', "Status"), ok.replace('"Queue rank"', "Priority"), ok.replace('"Queue rank"', "Size"), ok.replace('"Queue rank"', '"Last verified"'),
+        ok + " --number 1", ok + " --url " + RANK_URL, ok + " --owner mrturo-pf", ok + ' --field "Queue rank"',
+        ok.replace(" --owner mrturo-pf", ""), ok.replace(f" --url {RANK_URL}", ""), ok.replace(' --field "Queue rank"', ""), ok.replace(" --number 42", ""),
+        ok + " --value Released", ok + " --text t", ok + " --date 2026-01-01", ok + " --clear", ok + " --id PVTI_x", ok + " --project-id PVT_x",
+        ok + " --field-id PVTF_x", ok + " --single-select-option-id x", ok + " --iteration-id x", ok + " --title t", ok + " --body b",
+        ok + " --format json", ok + " --jq .", ok + " --template x", ok + " -q .", ok + " -t x", ok + " -f x",
+        ok.replace("--number 42", "--value 42"),  # --value on the Queue rank form
+        ok.replace("--number 42", "--text 42"), ok.replace("--number 42", "--number 42 --value Released"),
+        project_line().replace("--value", "--number").replace('"Released"', "5"),  # --number on the Status form
+        project_line() + " --number 5",
+        ok + " && ls", f"echo x | {ok}", f"{ok} > out", f"cd x && {ok}", f"unset FOO && {ok}", f"{ok} ; {ok}", f"{ok} $(id)", f"{ok} `id`",
+    ]
+    for line in refused:
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+
+
+@pytest.mark.parametrize("url", [
+    "https://github.com/mrturo-pf/pf-db/issues/1", "https://github.com/mrturo-pf/pf-improvements/issues/1",  # the new forms are pf-base only
+    "https://github.com/other/pf-base/issues/152", "https://github.com/mrturo-pf/pf-base/pull/152", "https://github.com/mrturo-pf/pf-base/issues/0",
+    "https://github.com/mrturo-pf/pf-base/issues/0152", "https://github.com/mrturo-pf/pf-base/issues/12345678", "https://github.com/mrturo-pf/pf-base/issues/152/",
+    "https://github.com/mrturo-pf/pf-base/issues/152?x=1", "https://github.com/mrturo-pf/pf-base/issues/152#c", "https://github.com/mrturo-pf/pf-base/issues/152/x",
+    "http://github.com/mrturo-pf/pf-base/issues/152", "HTTPS://github.com/mrturo-pf/pf-base/issues/152", "https://GitHub.com/mrturo-pf/pf-base/issues/152",
+    "https://www.github.com/mrturo-pf/pf-base/issues/152", "https://github.com/MRTURO-PF/pf-base/issues/152", "https://github.com/mrturo-pf/PF-BASE/issues/152",
+    "https://github.com/mrturo-pf/pf-base.git/issues/152", "https://github.com/mrturo-pf/pf-base/issues/", "https://github.com/mrturo-pf/pf-base/issues/abc",
+    "https://github.com/mrturo-pf/pf-base", "https://github.com/orgs/mrturo-pf/projects/1", "github.com/mrturo-pf/pf-base/issues/152", "152", "",
+])
+def test_gh_project_new_forms_refuse_a_bad_or_foreign_url(ws, url):
+    for line in (add_line(url=url or "''"), rank_line(url=url or "''")):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", (url, line)
+
+
+def test_gh_project_status_form_keeps_accepting_other_repositories(ws):
+    line = project_line(url="https://github.com/mrturo-pf/pf-db/issues/1")
+    assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "ask"
+
+
+def test_gh_project_still_refuses_every_other_verb(ws):
+    for verb in ("item-delete", "item-archive", "item-create", "field-create", "field-delete", "field-list", "edit", "delete", "close", "copy", "link", "unlink", "list", "view", "item-list", "create", "mark-template"):
+        assert git_guard.evaluate(f"gh project {verb} 1 --owner mrturo-pf --url {RANK_URL}", str(ws), credential_problem)[0] == "deny", verb
+
+
+def test_gh_project_new_forms_end_to_end(ws):
+    for line, needle in ((add_line(), "add"), (rank_line(), "Queue rank to 42")):
+        asked = run_hook(ws, line)
+        decision = json.loads(asked.stdout)["hookSpecificOutput"]
+        assert asked.returncode == 0 and decision["permissionDecision"] == "ask" and RANK_URL in decision["permissionDecisionReason"] and needle in decision["permissionDecisionReason"], line
+        assert run_hook(ws, line + " --clear").returncode == 2, line
+        assert run_hook(ws, line, agent_type="pf-agt-code-explorer").returncode == 2, line
