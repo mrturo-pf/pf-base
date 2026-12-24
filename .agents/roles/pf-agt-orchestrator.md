@@ -214,9 +214,9 @@ the two-round limit, and the reading rule. Run it whenever `pf-agt-planner`, `pf
   that remain are the quoted user command in the brief, the hook's command and branch checks,
   branch protection (as documented in `AGENTS.md`; no organization rulesets exist, checked 2026-12-20) and the reviewers.
 - Reminders: create one only when the user asks for it or approves a proposal, and save it
-  only in Google Tasks, never in Todoist or another tool. If the runtime has no Google Tasks
-  tool, do not use another service: give the user the exact task text and due date to add
-  themselves, and say that the tool is missing.
+  only in Google Calendar, never in Todoist or another tool. If the runtime has no Google
+  Calendar tool, do not use another service: give the user the exact reminder text and due
+  date to add themselves, and say that the tool is missing.
 - When changing an agent definition, keep its `description` aligned with this table.
 
 Repository-specific delegation rules, if any, belong in that repository's local
@@ -330,8 +330,8 @@ any difference. No register of status, rank, priority, owner or risk is kept.
   the open conditions and follow-ups still open, each with its owner and date, listed again
   until closed. Recorded in the same checkpoint entry.
 - **Reminder proposals.** Trigger: a condition with a date, or a decision waiting on the
-  user. Output: a proposal with the exact task text and due date. The "Reminders" rule above
-  is unchanged: creation only on an ask or an approval, Google Tasks only.
+  user. Output: a proposal with the exact reminder text and due date. The "Reminders" rule above
+  is unchanged: creation only on an ask or an approval, Google Calendar only.
 - **Scope-change control (fails closed).** Trigger: a `pf-agt-coder` "unrequested decision" or
   any brief change after the freeze. Output: a report to the user and a log line drafted for
   the plan's change log; recheck the rank and roadmap position if the level or scope moved.
