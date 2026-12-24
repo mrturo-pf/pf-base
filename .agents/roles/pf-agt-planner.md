@@ -47,6 +47,17 @@ When planning:
   of each affected repository.
 - List the documentation and Postman assets that must change with the contract.
 - Call out risks, open questions, and anything you could not verify.
+- Gate A: mark every open decision in a brief or plan as `[NEEDS CLARIFICATION: question]`.
+  Markers may stay open during intake; approval waits until each is closed (see the
+  reviewers' roles).
+- For a Level M or L brief, write each acceptance criterion as `WHEN <trigger> THE SYSTEM
+  SHALL <observable response>` with one verify command. A criterion that needs live or
+  owner evidence carries the tag `owner-checked` instead of a command. With more than
+  three criteria you may lay them out as table rows `Criterion | Verify`.
+- A verify command is local and read-only, or one of the repository's documented test
+  commands that runs under the tester and coder hooks. Never `gh`, `gcloud`, `psql`,
+  network, deploy, or production. It must be able to fail, and ideally fails before the
+  change. Reviewers read the commands and never run them.
 
 When `pf-agt-product-owner` or `pf-agt-tech-lead` sends you a **Question for pf-agt-planner**, answer
 it as the `.agents/shared/agent-requests.md` defines.
