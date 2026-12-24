@@ -57,6 +57,29 @@ Check, in this order:
    multi-step database writes. A fallback that hides a real failure is a finding (root
    `AGENTS.md`: no silent fallbacks).
 
+10. Brief rigor (Level M or L):
+    - A `[NEEDS CLARIFICATION]` marker still open in the brief is a High finding
+      (`CHANGES NEEDED`) unless the brief quotes the owner's override.
+    - An acceptance criterion with neither a verify command nor the tag `owner-checked`,
+      or a command that names a file no plan step creates, is a finding at the severity of
+      a test that cannot fail (check 6, Medium unless you can justify another). It is not an
+      intake blocker.
+    - Surgical diff: a hunk inside an allowed file that traces to no objective or criterion
+      of the brief is scope drift (Low; Medium if it changes behavior). Hunks outside the
+      list stay under check 1. Mention adjacent cleanups as follow-ups, never as required.
+
+Slop checklist (the documented repository rule that the style-preference line below refers
+to). Raise a tell as a Low finding, never a blocker alone, at most three per review,
+grouped, and only against lines the diff adds. Flag words count only when the diff adds
+them. Each still passes the four-part proof below, else it goes under "Inferred".
+
+- A comment that restates the next line, or a docstring that restates its parameters.
+- A helper called from one place, or a wrapper that adds nothing.
+- A speculative option or `**kwargs` nobody uses.
+- A defensive `try/except` that only logs and re-raises.
+- A section banner in a one-screen module.
+- Flag words such as "leverage", "robust", "comprehensive".
+
 Report only what you can prove:
 
 - Before writing a finding, confirm all four: you can cite the exact `path:line`; you can

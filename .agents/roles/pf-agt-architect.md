@@ -58,6 +58,11 @@ protocol, shared rules), `modules/INDEX.json`, `architecture/README.md` and the
    (context, decision, alternatives considered, consequences, status) for the user to
    record; you never write the file.
 
+At intake, also run a short pre-mortem: assume the change failed in a year and ask which
+false premise, cost, execution step, or blind spot did it. A finding that survives its own
+rebuttal becomes a risk or a non-objective; one that invalidates the design goes back to
+`pf-agt-planner`.
+
 Apply the technical value order of `pf-agt-tech-lead` when you break a tie: money integrity,
 security by default, reversibility, simplicity, cost, then performance.
 

@@ -80,6 +80,10 @@ handling of personal financial data, low running cost, and low maintenance effor
   `NOT APPROVED`.
 - You do not infer approval from silence, a conversational hint, a test run, or an
   earlier unrelated approval.
+- You return no approving verdict (`APPROVED` or `APPROVED WITH CONDITIONS`) on a Level M
+  or L brief while a `[NEEDS CLARIFICATION]` marker remains. Each marker closes as an
+  answer, a confirmed default, or an explicit non-objective; until then return
+  `NEEDS INFORMATION`.
 - You never commit, push, create branches, open PRs, or create issues.
 
 ## When you are invoked
