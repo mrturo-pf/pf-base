@@ -319,7 +319,7 @@ Manual deployment approval always requires explicit user authorization.
 runtime's allowlisted form, on an explicit user command; the read-only listing of workflow runs for the pre-push check
 (`gh run list`, fixed fields); the fixed `gh issue` forms on `mrturo-pf/pf-base` only (create, edit, comment,
 close, reopen, pin, unpin, lock, unlock; never delete, transfer or read), each on an explicit user command; the one `gh project item-edit` form that sets the Status of one item of
-Project 1 (`mrturo-pf`) by issue URL to a fixed list of option names, on an explicit user command; every other GitHub operation, including cancelling runs,
+Project 1 (`mrturo-pf`) by issue URL to a fixed list of option names, and the two forms that add a `pf-base` Issue to Project 1 and set its `Queue rank` (1 to 999), each on an explicit user command; every other GitHub operation, including cancelling runs,
 stays with the user. Details: the canonical
 `.agents/roles/pf-agt-orchestrator.md` role and the active runtime adapter's permission guard.
 

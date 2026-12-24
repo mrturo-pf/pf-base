@@ -73,6 +73,17 @@ the workspace. Whole lines only: no operators, no `env`, no wrappers, no substit
   only, each once, value as the next word (no `=`), no redirection, no wrapper. No node ids, `--id`, `--clear`, other fields
   or other `gh project` verbs, and no read of the Project or of issues: the main session reads the item before and after.
   Status never replaces the owner's `Approved:`. The hook asks for confirmation (not guaranteed in auto mode).
+- `[unset <the same proxy variables> &&] gh project item-add 1 --owner mrturo-pf --url <pf-base issue URL>` and
+  `[unset ... &&] gh project item-edit 1 --owner mrturo-pf --url <pf-base issue URL> --field "Queue rank" --number <N>`
+  (IMP-065), each on the user's quoted explicit command only, which gives the issue URL (and the rank). They are the
+  only other `gh project` forms. The URL is exactly `https://github.com/mrturo-pf/pf-base/issues/<N>` (this repository
+  only, no query, fragment or trailing slash); `<N>` is a plain integer from 1 to 999 (no zero, sign, decimal or leading
+  zero); the field is exactly `Queue rank` (quoted). Long flags `--owner --url` (and `--field --number` for the rank)
+  only, each once, value as the next word, no `=`, no `--value`, `--text`, `--id`, `--project-id`, `--field-id`,
+  `--clear`, redirection or wrapper. The hook is stateless and does not detect an Issue already in the Project (GitHub
+  adds no duplicate): the main session reads the Project before briefing and does not ask for `item-add` on an Issue
+  that is already in it. No read form: the main session reads the item before and after. The hook asks for confirmation
+  (not guaranteed in auto mode).
 - `[unset <the same proxy variables> &&] gh run list --repo mrturo-pf/<name> --json <fields> [--branch <b>] [--status <s>] [--limit <1-50>]`:
   read-only, for the pre-push check of active workflow runs; no quoted command is needed. `--json` is
   required and takes only `databaseId,status,conclusion,event,createdAt,updatedAt`

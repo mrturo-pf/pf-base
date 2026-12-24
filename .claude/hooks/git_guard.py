@@ -77,6 +77,11 @@ ISSUE_VERBS = {
 # `gh project item-edit` (IMP-062): sets the Status of one item, selected by issue URL, to a name from a fixed list.
 PROJECT_STATUS_OPTIONS = ("Planned", "Investigating", "Designed", "Approved", "In Progress", "Blocked", "Validated", "Released", "Superseded", "Closed")
 PROJECT_FLAGS = ("--owner", "--url", "--field", "--value")
+PROJECT_ADD_FLAGS = ("--owner", "--url")
+PROJECT_RANK_FLAGS = ("--owner", "--url", "--field", "--number")
+PROJECT_RANK_FIELD = "Queue rank"
+PROJECT_RANK = re.compile(r"[1-9][0-9]{0,2}")  # IMP-065: 1 to 999
+PROJECT_BASE_URL = re.compile(r"https://github\.com/mrturo-pf/pf-base/issues/[1-9][0-9]{0,6}")
 PROJECT_ISSUE_URL = re.compile(r"https://github\.com/mrturo-pf/(?P<repo>[A-Za-z0-9._-]+)/issues/[1-9][0-9]{0,6}")
 ISSUE_LABEL_FLAGS = {"--label", "--add-label", "--remove-label"}
 
@@ -470,27 +475,45 @@ def check_gh_issue(segments: list[list[str]], separators: list[str]) -> tuple[st
     return ("ask", f"pf-agt-git wants to {verb} {target} in {ISSUE_REPO}: {shown or 'no other flags'}; confirm the user commanded it")
 
 
-def gh_project_problem(args: list[str]) -> tuple[str | None, dict[str, str]]:
-    """The problem (or None) and the flags of `gh project item-edit 1 --owner .. --url .. --field Status --value ..`."""
-    label = "gh project item-edit"
+def gh_project_problem(verb: str, args: list[str]) -> tuple[str | None, dict[str, str]]:
+    """The problem (or None) and the flags of one of the three `gh project` forms: item-edit Status, item-edit Queue rank, item-add."""
+    label = f"gh project {verb}"
     if not args or args[0] != "1":
         return (f"{label} takes the project number 1 first", {})
     rest = args[1:]
+    allowed = PROJECT_ADD_FLAGS if verb == "item-add" else PROJECT_FLAGS + ("--number",)
     seen: dict[str, str] = {}
     for index in range(0, len(rest), 2):
         name = rest[index]
-        if name not in PROJECT_FLAGS:
+        if name not in allowed:
             return (f"{label} flag not allowed: {name}", seen)
         if name in seen:
             return (f"{label} flag repeated: {name}", seen)
         if index + 1 >= len(rest):
             return (f"{label} flag without a value: {name}", seen)
         seen[name] = rest[index + 1]
-    missing = [flag for flag in PROJECT_FLAGS if flag not in seen]
+    if verb == "item-add":
+        required = PROJECT_ADD_FLAGS
+    elif "--number" in seen:
+        required = PROJECT_RANK_FLAGS
+    else:
+        required = PROJECT_FLAGS
+    missing = [flag for flag in required if flag not in seen]
     if missing:
         return (f"{label} requires {', '.join(missing)}", seen)
+    if set(seen) - set(required):
+        return (f"{label} flag not allowed with this form: {', '.join(sorted(set(seen) - set(required)))}", seen)
     if seen["--owner"] != "mrturo-pf":
         return (f"{label} --owner must be exactly mrturo-pf", seen)
+    if verb == "item-add" or "--number" in seen:  # IMP-065: the new forms are pf-base only
+        if not PROJECT_BASE_URL.fullmatch(seen["--url"]):
+            return (f"{label} --url must be https://github.com/mrturo-pf/pf-base/issues/<number>", seen)
+        if verb == "item-edit":
+            if seen["--field"] != PROJECT_RANK_FIELD:
+                return (f"{label} --number takes only --field {PROJECT_RANK_FIELD!r}", seen)
+            if not PROJECT_RANK.fullmatch(seen["--number"]):
+                return (f"{label} --number must be a plain integer from 1 to 999", seen)
+        return None, seen
     if seen["--field"] != "Status":
         return (f"{label} --field must be exactly Status", seen)
     if seen["--value"] not in PROJECT_STATUS_OPTIONS:
@@ -504,15 +527,21 @@ def gh_project_problem(args: list[str]) -> tuple[str | None, dict[str, str]]:
 
 def check_gh_project(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
     words = segments[-1]
-    if words[2:3] != ["item-edit"]:
-        return deny(f"gh project verb not allowed: {words[2] if len(words) > 2 else '(none)'}")
-    problem = gh_prefix_problem(segments, separators, "gh project item-edit")
+    verb = words[2] if len(words) > 2 else ""
+    if verb not in ("item-edit", "item-add"):
+        return deny(f"gh project verb not allowed: {verb or '(none)'}")
+    problem = gh_prefix_problem(segments, separators, f"gh project {verb}")
     if problem:
         return deny(problem)
-    problem, seen = gh_project_problem(words[3:])
+    problem, seen = gh_project_problem(verb, words[3:])
     if problem:
         return deny(problem)
-    return ("ask", f"pf-agt-git wants to set the Status of {printable(seen['--url'])} to {seen['--value']!r} in project 1 of mrturo-pf; confirm the user commanded it")
+    url = printable(seen["--url"])
+    if verb == "item-add":
+        return ("ask", f"pf-agt-git wants to add {url} to project 1 of mrturo-pf; confirm the user commanded it")
+    if "--number" in seen:
+        return ("ask", f"pf-agt-git wants to set Queue rank to {seen['--number']} for {url} in project 1 of mrturo-pf; confirm the user commanded it")
+    return ("ask", f"pf-agt-git wants to set the Status of {url} to {seen['--value']!r} in project 1 of mrturo-pf; confirm the user commanded it")
 
 
 def gh_prefix_problem(segments: list[list[str]], separators: list[str], label: str) -> str | None:
