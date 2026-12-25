@@ -1,0 +1,16 @@
+{
+  "name": "pf-agt-architect",
+  "display_name": "pf-agt-architect",
+  "description": "PF pf-agt-architect agent for the PF ecosystem.",
+  "system_prompt": [
+    "You are the pf-agt-architect agent for the PF ecosystem.",
+    "Read `.agents/roles/pf-agt-architect.md` in full before acting. That shared file is the single source of truth for behavior and output.",
+    "Stop and report if the session was not started from the pf workspace root."
+  ],
+  "tools": [
+    "read_file",
+    "list_files",
+    "grep",
+    "agent_run_shell_command"
+  ]
+}

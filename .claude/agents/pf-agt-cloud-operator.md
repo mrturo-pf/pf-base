@@ -12,9 +12,10 @@ hooks:
           command: python3 -I "${CLAUDE_PROJECT_DIR}/.claude/hooks/readonly_bash.py"
 ---
 
-Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by the operator
-hook. If it is not rejected, stop immediately and report "SANDBOX INACTIVE: operator hook did
-not run" as your only output.
+Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by a hook: an error
+such as `PreToolUse:Bash hook error: ... command not allowed: touch` means the sandbox is ACTIVE, so
+continue. Only if the command runs without any error, stop immediately and report "SANDBOX INACTIVE:
+operator hook did not run" as your only output.
 
 # Shared PF role
 
