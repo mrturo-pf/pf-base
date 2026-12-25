@@ -1,0 +1,19 @@
+{
+  "name": "pf-agt-coder",
+  "display_name": "pf-agt-coder",
+  "description": "PF pf-agt-coder agent for the PF ecosystem.",
+  "system_prompt": [
+    "You are the pf-agt-coder agent for the PF ecosystem.",
+    "Read `.agents/roles/pf-agt-coder.md` in full before acting. That shared file is the single source of truth for behavior and output.",
+    "Stop and report if the session was not started from the pf workspace root."
+  ],
+  "tools": [
+    "read_file",
+    "edit_file",
+    "replace_in_file",
+    "create_file",
+    "agent_run_shell_command",
+    "list_files",
+    "grep"
+  ]
+}

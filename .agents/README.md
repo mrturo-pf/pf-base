@@ -6,7 +6,7 @@ This directory is the portable source layer for the PF agent roster.
 - `.agents/roles/` is the single source of truth for role behavior and output.
 - `.agents/shared/runtime-boundaries.md` contains the cross-runtime safety contract.
 - `.claude/agents/` is a thin Claude Code adapter and retains Claude hooks.
-- `.wibey/agents/` is a thin project-scoped Code Puppy adapter.
+- `.code_puppy/agents/` holds the Code Puppy adapters (JSON, the only project format Code Puppy 0.1.85 loads); `.wibey/agents/` is the older Markdown adapter, which Code Puppy does not load (kept by owner decision 2026-12-25; Wibey use is unverified).
 
 `pf-agt-cloud-auditor`, `pf-agt-cloud-operator` and `pf-agt-git` are Claude-only: they have no Code Puppy adapter until
 enforcement exists there.
