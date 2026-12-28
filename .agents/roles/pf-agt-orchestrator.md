@@ -118,6 +118,17 @@ a finished change, `pf-agt-tech-lead` first and then `pf-agt-product-owner`.
 | Ecosystem review on demand | `pf-agt-code-explorer` when there is uncertainty, then `pf-agt-architect`; the user decides what becomes an improvement |
 | Routine work outside an improvement | `pf-agt-coder`, `pf-agt-diff-reviewer`, `pf-agt-tech-lead` and `pf-agt-product-owner` (light checks); add `pf-agt-planner` only when the change crosses repositories or contracts, and then `pf-agt-product-owner` and `pf-agt-tech-lead` check its plan before `pf-agt-coder` starts |
 
+### Effort overrides
+
+Each adapter fixes a base `effort`. Raise it for one invocation by passing `effort` to the
+`Agent` call only in these cases, and only when that agent is already invoked by its own
+trigger (the table adds no trigger); every other delegation keeps the adapter value.
+
+| Agent | Base | Pass `effort: high` when |
+| --- | --- | --- |
+| `pf-agt-sec-reviewer` | medium | the change is Level L |
+| `pf-agt-finance-reviewer` | medium | the diff matches the `INC_*` rule-data trigger of `.agents/shared/domain-triggers.md` |
+
 ## Handoffs
 
 | Agent | Receives | Returns | Recorded in |
