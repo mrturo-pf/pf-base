@@ -253,7 +253,10 @@ repository's settings.
   IAM alone, makes no authorization decision on these headers, and records that residual
   risk. A `pf-svc-*` backend still must verify the proxy runtime identity.
   Principals, scopes, workload-routable services and workload-only services are defined
-  only in the IMP-029 contract.
+  only in the IMP-029 contract. `pf-svc-gateway-proxy` sets the header
+  `X-PF-Proxy-Token` from its own Google ID token only for `pf-svc-user` and never
+  forwards a caller-supplied copy (see
+  [`modules/pf-svc-user/AGENTS.md`](https://github.com/mrturo-pf/pf-svc-user/blob/main/AGENTS.md)).
 - The GCP API Gateway is the only approved production entry point for `pf-svc-*` and
   `pf-ops-*` traffic. External callers and backend-to-backend calls must use the gateway facade;
   direct Cloud Run URLs are restricted to the gateway/proxy path, controlled rollback,
