@@ -320,8 +320,8 @@ Manual deployment approval always requires explicit user authorization.
 
 `pf-agt-git` (not `pf-agt-coder`) may run only the explicitly approved pull-request operation, in the
 runtime's allowlisted form, on an explicit user command; the read-only listing of workflow runs for the pre-push check
-(`gh run list`, fixed fields); the fixed `gh issue` forms on `mrturo-pf/pf-base` only (create, edit, comment,
-close, reopen, pin, unpin, lock, unlock; never delete, transfer or read), each on an explicit user command; the one `gh project item-edit` form that sets the Status of one item of
+(`gh run list`, fixed fields); fixed read forms for `pf-base` state and owner-confirmed publishing of `.claude/`, `.agents/` and guard files (the forms and the owner-only paths are in [`.agents/roles/pf-agt-git.md`](.agents/roles/pf-agt-git.md) and [`.agents/roles/pf-agt-orchestrator.md`](.agents/roles/pf-agt-orchestrator.md)); the fixed `gh issue` forms on `mrturo-pf/pf-base` only (create, edit, comment,
+close, reopen, pin, unpin, lock, unlock; never delete or transfer), each on an explicit user command; the one `gh project item-edit` form that sets the Status of one item of
 Project 1 (`mrturo-pf`) by issue URL to a fixed list of option names, and the two forms that add a `pf-base` Issue to Project 1 and set its `Queue rank` (1 to 999), each on an explicit user command; every other GitHub operation, including cancelling runs,
 stays with the user. Details: the canonical
 `.agents/roles/pf-agt-orchestrator.md` role and the active runtime adapter's permission guard.

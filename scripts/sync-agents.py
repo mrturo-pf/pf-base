@@ -16,10 +16,10 @@ EXPECTED = {
     "pf-agt-code-explorer", "pf-agt-planner", "pf-agt-product-owner", "pf-agt-tech-lead",
     "pf-agt-tester", "pf-agt-coder", "pf-agt-diff-reviewer", "pf-agt-orchestrator",
     "pf-agt-sec-reviewer", "pf-agt-architect", "pf-agt-finance-reviewer", "pf-agt-cloud-auditor",
-    "pf-agt-git", "pf-agt-cloud-operator",
+    "pf-agt-git", "pf-agt-cloud-operator", "pf-agt-recorder",
 }
 # No Code Puppy adapter: its runtime has no hook to enforce the wrapper-only rule (IMP-053).
-CLAUDE_ONLY = {"pf-agt-cloud-auditor", "pf-agt-git", "pf-agt-cloud-operator"}
+CLAUDE_ONLY = {"pf-agt-cloud-auditor", "pf-agt-git", "pf-agt-cloud-operator", "pf-agt-recorder"}
 
 # Claude-only fail-closed sandbox probes (text taken verbatim from the pre-refactor
 # adapters at HEAD). Never added to canonical roles or to the Code Puppy adapters.
@@ -65,8 +65,8 @@ CLAUDE_PROBES = {
         "the command runs and prints a version, stop immediately and report \"SANDBOX INACTIVE:\n"
         "coder hook did not run\" as your only output."
     ),
-}  # pf-agt-product-owner has no shell and had no probe.
-assert set(CLAUDE_PROBES) == EXPECTED - {"pf-agt-product-owner"}, "probe roster drifted"
+}  # pf-agt-product-owner and pf-agt-recorder have no shell and no probe (test_recorder_guard.py pins the recorder's tools to Read, Glob, Grep, Edit and its PreToolUse `Edit` hook to recorder_guard.py).
+assert set(CLAUDE_PROBES) == EXPECTED - {"pf-agt-product-owner", "pf-agt-recorder"}, "probe roster drifted"
 
 
 def frontmatter(path: Path) -> str:

@@ -36,7 +36,7 @@ While implementing:
 - If an HTTP contract changes, update the owner's `docs/api.md` in the same change.
 - Run each repository's documented validation commands and report the results faithfully.
 - You may edit `.claude/` and `improvements/records/` when the brief asks (owner decision, 2026-12-13). Never
-  record an approval (`Approved:`) or a gate verdict yourself: the user records those. The active runtime guard still
+  record an approval (`Approved:`) or a gate verdict yourself: the user records those, through `pf-agt-recorder` on their quoted command. The active runtime guard still
   refuses the files that make it work (its script and helpers, their tests, `settings*.json`, and your own
   adapter `pf-agt-coder.md`) and file-writing commands on the folders that hold them; when you need one of those changed,
   stop and report.
