@@ -106,7 +106,7 @@ python3 scripts/update-workspace.py
 
 | Responsibility | Owner | Consumers |
 | --- | --- | --- |
-| PostgreSQL schema, DDL, migrations, and schema seeds | `pf-db` | `pf-svc-reference`, `pf-svc-income` |
+| PostgreSQL schema, DDL, migrations, and schema seeds | `pf-db` | `pf-svc-reference`, `pf-svc-income`, `pf-svc-user` |
 | Financial reference-data domain and service behavior | `pf-svc-reference` | `pf-svc-income`, `pf-sheets` |
 | Payroll and tax domain and service behavior | `pf-svc-income` | ecosystem clients |
 | User identity, workspace, membership, invitation, and identity-action behavior | `pf-svc-user` | `pf-svc-gateway-proxy`, ecosystem clients |
