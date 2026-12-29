@@ -63,7 +63,8 @@ Date: 2026-12-12. Scope: `pf-base` only (`.claude/agents/`, `.claude/hooks/`, `A
 
 ## Decisions taken without being asked
 
-- `make migrate`, `rollback`, `stamp`, `local-up-real`, and `local-restart-real` are
+- `make migrate`, `rollback`, `stamp`, `local-up-real`, `local-restart-real`, and (IMP-044, owner decision F2,
+  2026-12-28) `seed-real`, `downgrade-check` and `seed-real-check` are
   blocked for `pf-agt-coder`: they run against whatever `DATABASE_URL` the environment holds,
   which may be Neon. `alembic current` and `alembic revision` stay allowed.
 - `pf-agt-tester` may not run `make lint` or `make check` (they run `ruff --fix` and
