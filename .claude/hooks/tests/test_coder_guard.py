@@ -329,6 +329,10 @@ BLOCKED_COMMANDS = [
     "make rollback",
     "make stamp",
     "make local-up-real",
+    "make seed-real",
+    "make downgrade-check",
+    "make seed-real-check",
+    "make -C ../pf-db seed-real-check",
     "make -C ../pf-db migrate",
     # protected paths named as an argument
     "sed -i s/a/b/ ../../.claude/hooks/coder_guard.py",
