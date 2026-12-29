@@ -104,7 +104,8 @@ CONTRACT_MESSAGE = "contract and acceptance tests belong to pf-agt-tester; pf-ag
 CLASP_ALLOWED = {"status", "pull", "deployments", "versions", "logs", "help"}
 CLASP_SAFE_FLAGS = {"--version", "-v", "--help", "-h"}
 ALEMBIC_BLOCKED = {"upgrade", "downgrade", "stamp"}
-MAKE_BLOCKED = {"migrate", "rollback", "stamp", "local-up-real", "local-restart-real", "push"}
+MAKE_BLOCKED = {"migrate", "rollback", "stamp", "local-up-real", "local-restart-real", "push",
+                "seed-real", "downgrade-check", "seed-real-check"}  # IMP-044: they create, load and drop databases; CI and the owner run them
 NPM_BLOCKED = {
     "publish", "unpublish", "login", "adduser", "token", "owner", "deprecate", "dist-tag",
 }
