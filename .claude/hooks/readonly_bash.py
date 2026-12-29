@@ -417,7 +417,7 @@ def main() -> int:
         sys.path.append(os.path.dirname(os.path.realpath(__file__)))  # after the standard library, never before
         import git_guard  # lazy: an error here is turned into a block by guarded_main
 
-        verdict, reason = git_guard.evaluate(command, os.environ.get("CLAUDE_PROJECT_DIR", ""), credential_problem)
+        verdict, reason = git_guard.evaluate(command, os.environ.get("CLAUDE_PROJECT_DIR", ""), credential_problem, payload.get("permission_mode"))
         if verdict == "deny":
             return block(reason or "git write not allowed")
         if verdict == "ask":

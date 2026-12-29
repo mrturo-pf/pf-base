@@ -246,8 +246,10 @@ def test_gh_run_list(ws):
 
 
 # End to end through readonly_bash.main with the agent type, as the session-wide hook sees it.
-def run_hook(root, command, agent_type="pf-agt-git"):
+def run_hook(root, command, agent_type="pf-agt-git", permission_mode=None):
     payload = {"agent_id": "a", "agent_type": agent_type, "tool_input": {"command": command}}
+    if permission_mode is not None:
+        payload["permission_mode"] = permission_mode
     env = {"PATH": os.environ["PATH"], "CLAUDE_PROJECT_DIR": str(root), "HOME": str(root.parent)}
     return subprocess.run([sys.executable, "-I", str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, env=env)
 
@@ -338,7 +340,7 @@ def test_protected_paths_use_the_resolved_workspace_root(ws, tmp_path):
     (ws / ".agents/roles").mkdir(parents=True)
     (ws / ".agents/roles/pf-agt-git.md").write_text("x")
     for name in ("scripts/sync-agents.py", ".agents/roles/pf-agt-git.md", ".claude/hooks/json/__init__.py"):
-        assert git_guard.protected_problem(name, str(ws), str(link), credential_problem), name
+        assert git_guard.guard_path(name, str(ws), str(link)), name
 
 
 def test_fetch_and_pull_check_the_remote(ws):
@@ -509,8 +511,9 @@ def test_gh_issue_lock_reasons_and_milestone_rules(ws):
 
 
 def test_gh_issue_neighbours_stay_refused(ws):
-    for line in ("gh api repos/mrturo-pf/pf-base/issues -X POST", "gh issue-x create", "gh pr comment 1 --body b", "gh label create x"):
+    for line in ("gh issue-x create", "gh pr comment 1 --body b", "gh label create x"):
         assert git_guard.evaluate(line, str(ws), credential_problem) == ("pass", None), line
+    assert git_guard.evaluate("gh api repos/mrturo-pf/pf-base/issues -X POST", str(ws), credential_problem)[0] == "deny"
 
 
 def test_gh_issue_end_to_end(ws):
@@ -592,8 +595,9 @@ def test_gh_project_item_edit_accepts_any_repository_of_the_organization(ws, url
 
 
 def test_gh_project_neighbours_stay_unreached(ws):
-    for line in ("gh api graphql -f query=x", "gh projects item-edit 1", "gh project-x item-edit 1", "gh pr edit 1 --add-project p"):
+    for line in ("gh projects item-edit 1", "gh project-x item-edit 1", "gh pr edit 1 --add-project p"):
         assert git_guard.evaluate(line, str(ws), credential_problem) == ("pass", None), line
+    assert git_guard.evaluate("gh api graphql -f query=x", str(ws), credential_problem)[0] == "deny"
 
 
 def test_gh_project_item_edit_end_to_end(ws):
@@ -715,3 +719,208 @@ def test_gh_project_new_forms_end_to_end(ws):
         assert asked.returncode == 0 and decision["permissionDecision"] == "ask" and RANK_URL in decision["permissionDecisionReason"] and needle in decision["permissionDecisionReason"], line
         assert run_hook(ws, line + " --clear").returncode == 2, line
         assert run_hook(ws, line, agent_type="pf-agt-code-explorer").returncode == 2, line
+
+
+# --- GitHub read forms (IMP-062/065 Amendment 2) and guard-path publishing ---
+R = "--repo mrturo-pf/pf-base"
+
+
+@pytest.mark.parametrize("line", [
+    f"gh issue view 83 {R} --json number,state,labels,projectItems",
+    f"gh issue list {R} --json number,state --state open --limit 50 --label improvement",
+    "gh project item-list 1 --owner mrturo-pf --format json --limit 100",
+    "gh api repos/mrturo-pf/pf-svc-reference/branches/main/protection",
+    "gh api repos/mrturo-pf/pf-db/branches/main/protection/required_status_checks",
+    f"unset HTTPS_PROXY && gh issue view 7 {R} --json state",
+])
+def test_github_read_forms_are_allowed(ws, line):
+    assert git_guard.evaluate(line, str(ws), credential_problem) == ("allow", None), line
+
+
+@pytest.mark.parametrize("line", [
+    "gh issue view 83 --repo mrturo-pf/pf-db --json state",
+    f"gh issue view 83 {R}",
+    f"gh issue view 83 {R} --json state --web",
+    f"gh issue view 83 {R} --json comments",
+    f"gh issue view 83 {R} --json title",
+    f"gh issue view 83 {R} --json body",
+    f"gh issue list {R} --json number,title",
+    f"gh issue list {R} --json number,body",
+    f"gh issue view https://github.com/x/y/issues/1 {R} --json state",
+    f"gh issue list {R} --json state --limit 500",
+    f"gh issue list {R} --json state --state weird",
+    "gh project item-list 2 --owner mrturo-pf --format json",
+    "gh project item-list 1 --owner other --format json",
+    "gh project item-list 1 --owner mrturo-pf --format json --jq .x",
+    "gh api repos/mrturo-pf/pf-db/branches/main/protection -X DELETE",
+    "gh api repos/mrturo-pf/pf-db/branches/main/protection --method PUT",
+    "gh api repos/other/pf-db/branches/main/protection",
+    "gh api repos/mrturo-pf/pf-db/issues",
+    "gh api graphql",
+    f"gh issue view 83 {R} --json state > out",
+    f"gh issue view 83 {R} --json state | cat",
+])
+def test_github_read_forms_refuse_everything_else(ws, line):
+    assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+
+
+def stage(ws, name, text="x"):
+    path = ws / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    git(ws, "add", "--", name)
+
+
+COMMIT = lambda ws: f"git -C {ws} commit -m 'chore: x'"  # noqa: E731
+
+
+@pytest.mark.parametrize("name", [".claude/hooks/x.py", ".agents/roles/pf-agt-git.md", "scripts/sync-agents.py"])
+def test_guard_paths_commit_asks_in_default_mode_only(ws, name):
+    stage(ws, name)
+    verdict, reason = git_guard.evaluate(COMMIT(ws), str(ws), credential_problem, "default")
+    assert verdict == "ask" and name.split("/")[-1] in reason
+    for mode in ("auto", "plan", "bypassPermissions", "", None):
+        assert git_guard.evaluate(COMMIT(ws), str(ws), credential_problem, mode)[0] == "deny", mode
+
+
+def test_guard_paths_add_asks_in_default_mode(ws):
+    (ws / ".claude").mkdir(exist_ok=True)
+    (ws / ".claude/a.md").write_text("x")
+    line = f"git -C {ws} add -- .claude/a.md"
+    assert git_guard.evaluate(line, str(ws), credential_problem, "default")[0] == "ask"
+    assert git_guard.evaluate(line, str(ws), credential_problem, "auto")[0] == "deny"
+
+
+@pytest.mark.parametrize("name", [".githooks/pre-commit", "Makefile", "x.mk", ".pre-commit-config.yaml", ".gitmodules", ".gitattributes", "scripts/quality/x.py", ".github/workflows/x.yml"])
+def test_hook_and_build_paths_stay_owner_only_even_in_default_mode(ws, name):
+    line = f"git -C {ws} add -- {name}"
+    (ws / name).parent.mkdir(parents=True, exist_ok=True)
+    (ws / name).write_text("x")
+    assert git_guard.evaluate(line, str(ws), credential_problem, "default")[0] == "deny"
+
+
+@pytest.mark.parametrize("mode", ["default", "auto", "plan", "bypassPermissions", "", None])
+def test_github_workflows_are_denied_in_every_mode(ws, mode):
+    name = ".github/workflows/x.yml"
+    (ws / ".github/workflows").mkdir(parents=True)
+    (ws / name).write_text("x")
+    assert git_guard.evaluate(f"git -C {ws} add -- {name}", str(ws), credential_problem, mode)[0] == "deny"
+    git(ws, "add", "-f", name)
+    assert git_guard.evaluate(COMMIT(ws), str(ws), credential_problem, mode)[0] == "deny"
+    git(ws, "commit", "-q", "-m", "ci")
+    assert git_guard.evaluate(f"git -C {ws} {PUSH}", str(ws), credential_problem, mode)[0] == "deny"
+
+
+def test_ordinary_paths_still_allow_without_a_mode(ws):
+    stage(ws, "docs/a.md")
+    assert git_guard.evaluate(COMMIT(ws), str(ws), credential_problem) == ("allow", None)
+
+
+# --- review follow-ups: `--flag=value`, prompt marker, push of guard paths, wiring, relative paths and symlinks ---
+@pytest.mark.parametrize("line", [
+    f"gh issue view 83 {R} --json=number",
+    f"gh issue view 83 {R} --json number --json state",
+    f"gh issue view 83 {R} --json",
+    f"gh issue list {R} --json number --label",
+    f"gh issue list {R} --json number --label=improvement",
+    f"gh issue list {R} --json number --label unknown",
+    f"gh issue list {R} --json number --label improvement,unknown",
+    "gh project item-list 1 --owner=mrturo-pf --format json",
+    "gh project item-list 1 --owner mrturo-pf --format json --limit",
+])
+def test_gh_read_flags_take_one_spelling_each_and_known_labels(ws, line):
+    assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+
+
+def test_the_requested_negative_probe(ws):
+    for line in (f"gh issue view 83 {R} --json title", f"gh issue view 83 {R} --json=number"):
+        assert git_guard.evaluate(line, str(ws), credential_problem)[0] == "deny", line
+    assert git_guard.evaluate(f"gh issue view 83 {R} --json number,state", str(ws), credential_problem) == ("allow", None)
+
+
+def test_guard_prompt_marks_a_truncated_list(ws):
+    names = [f".claude/f{n:02d}.md" for n in range(git_guard.LISTED_FILES + 1)]
+    for name in names:
+        stage(ws, name)
+    verdict, reason = git_guard.evaluate(COMMIT(ws), str(ws), credential_problem, "default")
+    assert verdict == "ask" and ".claude/f24.md [blob " in reason and " ..." in reason and "f25.md" not in reason
+    git(ws, "reset", "-q", names[-1])
+    reason = git_guard.evaluate(COMMIT(ws), str(ws), credential_problem, "default")[1]
+    assert "f24.md [blob " in reason and " ..." not in reason
+
+
+def commit_on_branch(ws, name):
+    stage(ws, name)
+    git(ws, "commit", "-q", "-m", "guard")
+
+
+@pytest.mark.parametrize("name", [".claude/hooks/x.py", ".agents/roles/x.md"])
+def test_push_of_guard_paths_asks_in_default_mode_only(ws, name):
+    commit_on_branch(ws, name)
+    verdict, reason = git_guard.evaluate(f"git -C {ws} {PUSH}", str(ws), credential_problem, "default")
+    assert verdict == "ask" and "INCLUDING GUARD PATHS" in reason and f"{name} [blob " in reason
+    for mode in ("auto", "plan", "bypassPermissions", "", None):
+        assert git_guard.evaluate(f"git -C {ws} {PUSH}", str(ws), credential_problem, mode)[0] == "deny", mode
+
+
+def test_push_without_guard_paths_does_not_say_guard(ws):
+    reason = git_guard.evaluate(f"git -C {ws} {PUSH}", str(ws), credential_problem, "default")[1]
+    assert "GUARD" not in reason
+
+
+def test_permission_mode_reaches_git_guard_through_the_hook(ws):
+    (ws / ".claude").mkdir()
+    (ws / ".claude/x").write_text("x")
+    line = f"git -C {ws} add -- .claude/x"
+    asked = run_hook(ws, line, permission_mode="default")
+    assert asked.returncode == 0 and json.loads(asked.stdout)["hookSpecificOutput"]["permissionDecision"] == "ask"
+    for mode in ("auto", None):
+        denied = run_hook(ws, line, permission_mode=mode)
+        assert denied.returncode == 2 and "normal (default) permission mode" in denied.stderr, mode
+
+
+def test_relative_and_dotted_paths_to_guard_paths_are_still_guarded(ws):
+    (ws / ".claude").mkdir()
+    (ws / ".claude/x").write_text("x")
+    for name in ("./.claude/x", ".claude//x", "docs/../.claude/x"):
+        line = f"git -C {ws} add -- '{name}'"
+        assert git_guard.evaluate(line, str(ws), credential_problem, "default")[0] in ("ask", "deny"), name
+    assert git_guard.evaluate(f"git -C {ws} add -- './.claude/x'", str(ws), credential_problem, "default")[0] == "ask"
+    assert git_guard.evaluate(f"git -C {ws} add -- './.claude/x'", str(ws), credential_problem, "auto")[0] == "deny"
+    assert git_guard.evaluate(f"git -C {ws} add -- 'docs/../.claude/x'", str(ws), credential_problem, "default")[0] == "deny"  # `..` never allowed
+
+
+@pytest.mark.parametrize("target", [".github", ".claude"])
+def test_symlinks_to_protected_or_guard_paths(ws, target):
+    (ws / target / "sub").mkdir(parents=True)
+    (ws / target / "sub/f").write_text("x")
+    (ws / "lnk").symlink_to(ws / target)
+    # through the link the file is the protected one: never allowed in any mode (.github) or only asked in default (.claude)
+    expected = "deny" if target == ".github" else "ask"
+    assert git_guard.evaluate(f"git -C {ws} add -- lnk/sub/f", str(ws), credential_problem, "default")[0] == expected
+    assert git_guard.evaluate(f"git -C {ws} add -- lnk/sub/f", str(ws), credential_problem, "auto")[0] == "deny"
+
+
+def test_a_staged_symlink_to_github_denies_the_commit(ws):
+    (ws / ".github").mkdir()
+    (ws / ".github/f").write_text("x")
+    (ws / "lnk").symlink_to(ws / ".github/f")
+    git(ws, "add", "--", "lnk")
+    for mode in ("default", "auto", None):
+        assert git_guard.evaluate(COMMIT(ws), str(ws), credential_problem, mode)[0] == "deny", mode
+    assert git_guard.evaluate(f"git -C {ws} add -- lnk", str(ws), credential_problem, "default")[0] == "deny"
+
+
+def test_guard_prompts_carry_a_content_fingerprint(ws):
+    stage(ws, ".claude/hooks/fp.py")
+    reason = git_guard.evaluate(COMMIT(ws), str(ws), credential_problem, "default")[1]
+    blob = git(ws, "rev-parse", ":.claude/hooks/fp.py").strip()[:10]
+    assert f".claude/hooks/fp.py [blob {blob} +1/-0]" in reason
+
+
+def test_fingerprint_uses_the_real_name_not_the_printable_one(ws):
+    stage(ws, ".claude/hooks/a\u200bb.py")
+    stage(ws, ".claude/hooks/aXb.py", "y\ny\n")
+    git(ws, "reset", "-q", ".claude/hooks/aXb.py")
+    reason = git_guard.evaluate(COMMIT(ws), str(ws), credential_problem, "default")[1]
+    assert "a?b.py [blob " in reason and "+2/-0" not in reason

@@ -20,9 +20,10 @@ every agent you brief. Every other agent refers to this file for the levels, the
 reviewer protocol, and the handoffs. "The main session" in the rules below means you.
 
 You have no `Edit` or `Write` tool on purpose. Anything that must be recorded (plan
-change log, `Product-review:` and `Tech-review:` lines, roadmap, Queue rank) you draft in
-your reply for the user to record. You cannot approve anything: the user records
-`Approved:`.
+change log, roadmap, Queue rank) you draft in your reply for the user to record. The
+`Approved:`, `Product-review:`, `Tech-review:` and `Superseded-by:` lines are recorded by
+`pf-agt-recorder` only when the user's quoted command names the file, the line kind and the exact text,
+in a normal-mode session where the user confirms the edit. You cannot approve anything.
 
 ## How you work
 
@@ -55,7 +56,7 @@ inline when the request matches:
 
 | Agent | Use when the request is to... | Access |
 | --- | --- | --- |
-| `pf-agt-orchestrator` | run the main session: classify the request, set its level, and run the other agents in order, enforcing the rules in this file; drafts what the user records; never approves or edits; delegates git writes and `gh pr create` to `pf-agt-git` only on an explicit user command; its own `gh` stays blocked | read-only shell, `Agent` limited to the thirteen agents below | write code or files, record an approval |
+| `pf-agt-orchestrator` | run the main session: classify the request, set its level, and run the other agents in order, enforcing the rules in this file; drafts what the user records; never approves or edits; delegates git writes and `gh pr create` to `pf-agt-git` only on an explicit user command; its own `gh` stays blocked | read-only shell, `Agent` limited to the fourteen agents below | write code or files, record an approval |
 | `pf-agt-code-explorer` | locate code, trace behavior across repositories, summarize architecture, or explain how something works | read-only |
 | `pf-agt-planner` | design a solution, compare approaches, plan an implementation, define a cross-repository contract, assess risks and trade-offs, or answer the design questions `pf-agt-product-owner` and `pf-agt-tech-lead` raise | read-only |
 | `pf-agt-coder` | write or modify code, the unit tests that accompany it, or documentation in a specific repository, including `postman/`, the `pf-improvements` documentation and its `records/`, and `.claude/` except the guard files; no git writes and no `gh`; never cloud, applying migrations, or the guard files under `.claude/` (runtime-enforced) | read/write |
@@ -66,8 +67,9 @@ inline when the request matches:
 | `pf-agt-sec-reviewer` | independently review a finished change for vulnerabilities, unsafe configuration, and risky dependencies, with evidence, whenever its files match `.agents/shared/security-triggers.md` (any level); never writes code or records an approval | read-only |
 | `pf-agt-finance-reviewer` | independently check a finished change that touches a financial rule (calculation, rates, caps, rounding, rule data, reference data, importers, reports) against the financial rules registry, whenever its files match `.agents/shared/domain-triggers.md` (any level); no network, so it never certifies a rule against the regulation; advisory, never writes code or records an approval | read-only |
 | `pf-agt-cloud-auditor` | answer a GCP evidence question (Cloud Run, Cloud Scheduler, IAM policies, PF service logs) with sanitized metadata while the owner holds a valid token; reads only through its wrapper; never mutates, never reads secrets; Claude only | read-only (wrapper only, runtime-enforced) |
-| `pf-agt-git` | publish a reviewed change on the user's explicit command: stage explicit paths, commit, create or switch a branch, push a feature branch, open a draft pull request (`gh pr create`), run the fixed `gh issue` forms on `pf-base`, list workflow runs (`gh run list`), set one Project Status (`gh project item-edit`), add a pf-base Issue to Project 1 (`gh project item-add`) and set its Queue rank; never edits files, merges, force-pushes, touches `main`, or runs any other `gh` command; Claude only | Bash only (git and gh forms runtime-enforced) |
+| `pf-agt-git` | publish a reviewed change on the user's explicit command: stage explicit paths, commit, create or switch a branch, push a feature branch, open a draft pull request (`gh pr create`), run the fixed `gh issue` forms on `pf-base`, list workflow runs (`gh run list`), set one Project Status (`gh project item-edit`), add a pf-base Issue to Project 1 (`gh project item-add`) and set its Queue rank; read fixed `pf-base` state (`gh issue view|list` without the `title` and `body` fields, `gh project item-list 1`, the `main` branch protection through `gh api`); publish `.claude/`, `.agents/` and guard files only with the owner's confirmation (ask, default permission mode), while `.github/`, `.githooks/`, `scripts/quality/`, `Makefile`, `*.mk`, `.gitmodules`, `.pre-commit-config.yaml` and `.gitattributes` stay owner-only; never edits files, merges, force-pushes, touches `main`, or runs any other `gh` command; Claude only | Bash only (git and gh forms runtime-enforced) |
 | `pf-agt-cloud-operator` | pause, resume or run one Cloud Scheduler job from a fixed list on the owner's quoted command naming alias and verb, in a normal permission mode session only (unusable in auto mode); runs only its wrapper (enforced by the owner-applied hook, wrapper and adapter of IMP-055 step 4, merged in pf-base #140; the agent still cannot operate until the owner creates the private `jobs.json` and integrity files and the live probes pass); the state is verified afterwards by `pf-agt-cloud-auditor` (`scheduler-jobs-describe` only); never edits files, creates, updates or deletes jobs, or touches Cloud Run, Neon or API Gateway; Claude only | Bash only (wrapper only, runtime-enforced) |
+| `pf-agt-recorder` | write the `Approved:`, `Product-review:`, `Tech-review:` and `Superseded-by:` lines of a record under `improvements/records/` only on the owner's quoted command naming the file, the line kind and the exact text (for a verdict, the text `pf-agt-product-owner` or `pf-agt-tech-lead` returned, which it copies and never rewrites); owner confirms each edit (ask, default permission mode only); never edits any other line or file, and never records an approval for its own change; Claude only | Read, Edit (guard-enforced) |
 | `pf-agt-architect` | assess the coherence, ownership, scalability, cost, and roadmap alignment of the ecosystem at the intake of a qualifying Level L improvement or on demand; drafts ADRs; advisory, never approves, writes code, or decides value | read-only |
 
 Enforcement and setup:
@@ -142,6 +144,7 @@ trigger (the table adds no trigger); every other delegation keeps the adapter va
 | `pf-agt-diff-reviewer` | the goal, the declared level, the affected repositories, and the list of files the brief allows, never the implementer's reasoning | `READY` or `CHANGES NEEDED` with findings by severity | the session; a summary in the plan's validation record for improvements |
 | `pf-agt-sec-reviewer` | as `pf-agt-diff-reviewer`, plus the groups of `.agents/shared/security-triggers.md` that matched and any CI or scanner output that exists as evidence | `CLEAR` or `FINDINGS` by severity, with Triggers matched, Inferred, and Not verified | the session; a summary in the plan's validation record for improvements |
 | `pf-agt-finance-reviewer` | as `pf-agt-diff-reviewer`, plus the trigger groups that matched and any evidence of the production rows for values held in the database | `VERIFIED`, `DISCREPANCIES`, or `NEEDS INFORMATION`, with Scope of this verdict, rules not covered, production unverified, and missing known-figure tests | the session; a summary in the plan's validation record for improvements |
+| `pf-agt-recorder` | the owner's quoted command naming the file, the line kind and the exact text (for a verdict, the text returned by `pf-agt-product-owner` or `pf-agt-tech-lead`) | the edited lines, read back | `improvements/records` |
 | `pf-agt-architect` | the improvement artifacts or the ecosystem question, the repositories in scope, never the conversation | `COHERENT`, `COHERENT WITH CONCERNS`, or `DRIFT`, findings by impact, alignment, draft ADRs, open questions | the session; ADRs drafted for the user to record |
 
 ## Reviewer protocol
@@ -229,6 +232,7 @@ the two-round limit, and the reading rule. Run it whenever `pf-agt-planner`, `pf
   Calendar tool, do not use another service: give the user the exact reminder text and due
   date to add themselves, and say that the tool is missing.
 - When changing an agent definition, keep its `description` aligned with this table.
+- The author of a change does not record that change's approval or gate verdict: `pf-agt-recorder` never records an approval for a change it made itself, and `pf-agt-coder` never writes `Approved:`, `Product-review:`, `Tech-review:` or `Superseded-by:` lines (text only today; no hook enforces it for the coder).
 
 Repository-specific delegation rules, if any, belong in that repository's local
 `AGENTS.md`.

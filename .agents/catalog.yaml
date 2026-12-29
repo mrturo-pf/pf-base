@@ -75,6 +75,12 @@ agents:
     can_delegate: false
     parallel_safe: false
     claude_only: true  # no Code Puppy adapter: no enforcement exists there yet
+  pf-agt-recorder:
+    kind: records
+    writes_files: true  # Edit only, metadata lines under improvements/records/, owner confirms each edit
+    can_delegate: false
+    parallel_safe: false
+    claude_only: true  # no Code Puppy adapter: no enforcement exists there yet
   pf-agt-orchestrator:
     kind: orchestration
     writes_files: false

@@ -84,6 +84,11 @@ PROJECT_RANK = re.compile(r"[1-9][0-9]{0,2}")  # IMP-065: 1 to 999
 PROJECT_BASE_URL = re.compile(r"https://github\.com/mrturo-pf/pf-base/issues/[1-9][0-9]{0,6}")
 PROJECT_ISSUE_URL = re.compile(r"https://github\.com/mrturo-pf/(?P<repo>[A-Za-z0-9._-]+)/issues/[1-9][0-9]{0,6}")
 ISSUE_LABEL_FLAGS = {"--label", "--add-label", "--remove-label"}
+# Read forms (IMP-062 Amendment 2, IMP-065 Amendment 2), pf-base and the Project only. No title or body for `gh issue` (contributors control them), as in gh run list; `gh project item-list` cannot be filtered and returns item text (accepted residual, hardening-status item 17(d)).
+ISSUE_READ_FIELDS = {"number", "state", "labels", "milestone", "projectItems", "createdAt", "updatedAt", "closedAt"}
+ISSUE_STATES = {"open", "closed", "all"}
+PROJECT_LIST_FORMATS = {"json"}
+API_PROTECTION = re.compile(r"repos/mrturo-pf/[A-Za-z0-9][A-Za-z0-9._-]*/branches/main/protection(?:/required_status_checks)?")
 
 CredentialCheck = Callable[[str, list[str]], "str | None"]
 
@@ -120,7 +125,7 @@ def is_attempt(words: list[str]) -> bool:
         return False
     if words[0] == "git":
         return git_subcommand(words[1:]) in WRITE_SUBCOMMANDS
-    return words[0] == "gh" and (words[1:3] in (["pr", "create"], ["run", "list"]) or words[1:2] in (["issue"], ["project"]))
+    return words[0] == "gh" and (words[1:3] in (["pr", "create"], ["run", "list"]) or words[1:2] in (["issue"], ["project"], ["api"]))
 
 
 def run_git(repo: str, *args: str) -> tuple[int, str]:
@@ -138,15 +143,19 @@ def run_git(repo: str, *args: str) -> tuple[int, str]:
     return done.returncode, done.stdout
 
 
+def guard_path(name: str, repo: str, root: str) -> bool:
+    """A guard or agent-config path: published only with the owner's confirmation in a normal-mode session."""
+    low = posixpath.normpath(name).casefold()
+    workspace_relative = os.path.relpath(os.path.join(repo, low), os.path.realpath(root)).replace("\\", "/")
+    return bool(GUARD_FILES.match(workspace_relative)) or low.split("/")[0] in (".claude", ".agents")
+
+
 def protected_problem(name: str, repo: str, root: str, credential_problem: CredentialCheck) -> str | None:
-    """Reason a repository-relative path may not be staged or pushed by pf-agt-git, or None."""
+    """Reason a repository-relative path may never be staged or pushed by pf-agt-git, or None. Guard paths: see guard_path."""
     low = posixpath.normpath(name).casefold()
     parts = low.split("/")
-    workspace_relative = os.path.relpath(os.path.join(repo, low), os.path.realpath(root)).replace("\\", "/")
-    if GUARD_FILES.match(workspace_relative):
-        return "a guard file"
-    if parts[0] in (".claude", ".agents", ".githooks", ".github") or low.startswith("scripts/quality/"):
-        return "a guard, hook or workflow path"
+    if parts[0] in (".githooks", ".github") or low.startswith("scripts/quality/"):
+        return "a hook path"
     if parts[-1] in (".gitmodules", "makefile", ".pre-commit-config.yaml", ".gitattributes") or parts[-1].endswith(".mk"):
         return "a build, hook or submodule configuration file"
     # the credential check only reads word-shaped parts, so also test each piece of a name with spaces
@@ -221,7 +230,42 @@ def split_repo(rest: list[str], root: str) -> tuple[str, str, list[str]] | str:
     return real, rest[2], rest[3:]
 
 
-def check_add(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
+def guard_detail(repo: str, name: str, blob: str, stat: list[str]) -> str:
+    """` [blob <10 hex> +added/-removed]` for one guard path, so the owner confirms content and not only a name.
+    blob: a git object spec for the file (`:<path>` index, `<ref>:<path>`; "" = working tree); stat: `git diff` arguments."""
+    code, out = run_git(repo, "hash-object", "--", name) if not blob else run_git(repo, "rev-parse", "--verify", "-q", blob)
+    ident = out.strip()[:10] if code == 0 and out.strip() else "absent"
+    code, out = run_git(repo, "diff", "--numstat", "--no-ext-diff", "--no-renames", *stat, "--", f":(literal){name}")
+    cols = out.split() if code == 0 else []
+    return f" [blob {ident} +{cols[0]}/-{cols[1]}]" if len(cols) >= 2 else f" [blob {ident}]"
+
+
+def guard_gate(names: list[str], repo: str, root: str, mode: object, action: str,
+               detail: "Callable[[str], str] | None" = None) -> tuple[str, str | None]:
+    """ALLOW when no name is a guard path; otherwise ask in a normal-mode session (the prompt lists them, with a content
+    fingerprint per path when `detail` is given), deny elsewhere."""
+    by_shown = {printable(n): n for n in names if guard_path(n, repo, root)}  # shown name -> the real name git must see
+    guarded = sorted(by_shown)
+    if not guarded:
+        return ALLOW
+    if mode != "default":
+        return deny(f"{', '.join(guarded[:5])} is a guard, agent-config or workflow path; it is published only in a normal (default) permission mode session, with the owner confirming")
+    more = " ..." if len(guarded) > LISTED_FILES else ""
+    shown = ", ".join(n + (detail(by_shown[n]) if detail else "") for n in guarded[:LISTED_FILES])
+    return ("ask", f"pf-agt-git wants to {action} guard, agent-config or workflow paths: {shown}{more}; confirm only if you quoted these files and this content")
+
+
+def with_link_targets(names: list[str], repo: str) -> list[str]:
+    """The names plus, for each one that resolves elsewhere in the repository (a symlink), the resolved repository-relative path."""
+    out = list(names)
+    for name in names:
+        resolved = os.path.relpath(os.path.realpath(os.path.join(repo, name)), repo).replace("\\", "/")
+        if resolved != posixpath.normpath(name) and not resolved.startswith("../"):
+            out.append(resolved)
+    return out
+
+
+def check_add(repo: str, args: list[str], root: str, cp: CredentialCheck, mode: object = None) -> tuple[str, str | None]:
     if len(args) < 2 or args[0] != "--":
         return deny("add takes `--` and then explicit file paths")
     names = args[1:]
@@ -233,11 +277,12 @@ def check_add(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tup
             return deny(f"add names files, not a directory: {name}")
         if not os.path.realpath(full).startswith(repo + os.sep):
             return deny(f"add path leaves the repository: {name}")
+    names = with_link_targets(names, repo)  # a symlink to .github/ must be judged as .github/
     problem = names_problem(names, repo, root, cp)
-    return deny(problem) if problem else ALLOW
+    return deny(problem) if problem else guard_gate(names, repo, root, mode, "stage", lambda n: guard_detail(repo, n, "", ["HEAD"]))
 
 
-def check_commit(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
+def check_commit(repo: str, args: list[str], root: str, cp: CredentialCheck, mode: object = None) -> tuple[str, str | None]:
     if not args or len(args) % 2 or any(args[i] != "-m" for i in range(0, len(args), 2)):
         return deny("commit takes only `-m <single-line message>` pairs")
     for message in args[1::2]:
@@ -252,8 +297,9 @@ def check_commit(repo: str, args: list[str], root: str, cp: CredentialCheck) -> 
         return deny("cannot read the staged set")
     if not names:
         return deny("nothing is staged")
+    names = with_link_targets(names, repo)
     problem = names_problem(names, repo, root, cp)
-    return deny(problem) if problem else ALLOW
+    return deny(problem) if problem else guard_gate(names, repo, root, mode, "commit", lambda n: guard_detail(repo, n, f":{n}", ["--cached"]))
 
 
 def printable(text: str) -> str:
@@ -261,7 +307,7 @@ def printable(text: str) -> str:
     return "".join(char if char.isprintable() else "?" for char in text)
 
 
-def check_push(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
+def check_push(repo: str, args: list[str], root: str, cp: CredentialCheck, mode: object = None) -> tuple[str, str | None]:
     if args[:1] == ["-u"]:
         args = args[1:]
     match = PUSH_REF.fullmatch(args[1]) if len(args) == 2 and args[0] == "origin" else None
@@ -280,13 +326,21 @@ def check_push(repo: str, args: list[str], root: str, cp: CredentialCheck) -> tu
     problem = names_problem([name.strip("\n") for name in names], repo, root, cp)
     if problem:
         return deny(problem)
+    if mode != "default" and any(guard_path(name.strip("\n"), repo, root) for name in names):
+        return guard_gate([name.strip("\n") for name in names], repo, root, mode, "push")
     _, count = run_git(repo, "rev-list", "--count", outgoing, "--")
-    shown = [printable(name.strip("\n")) for name in names[:LISTED_FILES]]
-    listed = ", ".join(shown) + (" ..." if len(names) > LISTED_FILES else "")
-    return ("ask", f"pf-agt-git wants to push {branch} ({count.strip() or '?'} commits, {len(names)} files: {listed}); confirm the user commanded it")
+    clean = [name.strip("\n") for name in names]
+    guard_names = [name for name in clean if guard_path(name, repo, root)]
+    others = [name for name in clean if name not in guard_names]
+    # Guard paths first, each with a content fingerprint, so the 25-name cut never hides one.
+    shown = [printable(name) + guard_detail(repo, name, f"refs/heads/{branch}:{name}", [f"refs/remotes/origin/main...refs/heads/{branch}"]) for name in guard_names[:LISTED_FILES]]
+    shown = shown[:LISTED_FILES] + [printable(name) for name in others][:max(LISTED_FILES - len(shown), 0)]
+    listed = ", ".join(shown) + (" ..." if len(names) > len(shown) else "")
+    guarded = " INCLUDING GUARD PATHS" if guard_names else ""
+    return ("ask", f"pf-agt-git wants to push {branch} ({count.strip() or '?'} commits, {len(names)} files{guarded}: {listed}); confirm the user commanded it")
 
 
-def check_git(words: list[str], root: str, cp: CredentialCheck) -> tuple[str, str | None]:
+def check_git(words: list[str], root: str, cp: CredentialCheck, mode: object = None) -> tuple[str, str | None]:
     if not root:
         return deny("CLAUDE_PROJECT_DIR is not set; blocking")
     parsed = split_repo(words[1:], root)
@@ -294,11 +348,11 @@ def check_git(words: list[str], root: str, cp: CredentialCheck) -> tuple[str, st
         return deny(parsed)
     repo, subcommand, args = parsed
     if subcommand == "add":
-        return check_add(repo, args, root, cp)
+        return check_add(repo, args, root, cp, mode)
     if subcommand == "commit":
-        return check_commit(repo, args, root, cp)
+        return check_commit(repo, args, root, cp, mode)
     if subcommand == "push":
-        return check_push(repo, args, root, cp)
+        return check_push(repo, args, root, cp, mode)
     if subcommand in ("fetch", "pull", "switch"):  # post-checkout, post-merge and reference-transaction hooks fire
         problem = (remote_problem(repo) if subcommand != "switch" else None) or hooks_problem(repo, root)
         if problem:
@@ -459,9 +513,86 @@ def gh_issue_problem(verb: str, args: list[str]) -> tuple[str | None, str, dict[
     return None, number, seen
 
 
+def gh_read_flags(label: str, args: list[str], allowed: set[str]) -> tuple[str | None, dict[str, str]]:
+    """Long `--flag value` pairs of a read form, each once, none from outside `allowed`."""
+    seen: dict[str, str] = {}
+    index = 0
+    while index < len(args):
+        name = args[index]
+        index += 1
+        if "=" in name:  # `--flag=value` is refused, like the writes: one spelling only
+            return f"{label} flag must be `--flag value`, not `--flag=value`: {name.partition('=')[0]}", seen
+        if not name.startswith("--") or name not in allowed:
+            return f"{label} flag not allowed: {name}", seen
+        if name in seen:
+            return f"{label} flag repeated: {name}", seen
+        if index >= len(args):
+            return f"{label} flag without a value: {name}", seen
+        seen[name] = args[index]
+        index += 1
+    return None, seen
+
+
+def check_gh_issue_read(verb: str, words: list[str], segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+    label = f"gh issue {verb}"
+    problem = gh_prefix_problem(segments, separators, label)
+    if problem:
+        return deny(problem)
+    args = words[3:]
+    if verb == "view":
+        if not args or not ISSUE_NUMBER.fullmatch(args[0]):
+            return deny(f"{label} needs one bare issue number right after the verb")
+        args = args[1:]
+        problem, seen = gh_read_flags(label, args, {"--repo", "--json"})
+    else:
+        problem, seen = gh_read_flags(label, args, {"--repo", "--json", "--state", "--limit", "--label"})
+    if problem:
+        return deny(problem)
+    if seen.get("--repo") != ISSUE_REPO or "--json" not in seen:
+        return deny(f"{label} requires --repo {ISSUE_REPO} and --json")
+    fields = seen["--json"].split(",")
+    if "" in fields or not set(fields) <= ISSUE_READ_FIELDS:
+        return deny(f"{label} --json takes only: {', '.join(sorted(ISSUE_READ_FIELDS))}")
+    if "--state" in seen and seen["--state"] not in ISSUE_STATES:
+        return deny(f"{label} --state takes only: {', '.join(sorted(ISSUE_STATES))}")
+    if "--limit" in seen and not (re.fullmatch(r"[0-9]+", seen["--limit"]) and 1 <= int(seen["--limit"]) <= 100):
+        return deny(f"{label} --limit must be a number from 1 to 100")
+    if "--label" in seen and seen["--label"] not in ISSUE_LABELS:
+        return deny(f"{label} --label takes only: {', '.join(sorted(ISSUE_LABELS))}")
+    return ALLOW
+
+
+def check_gh_project_list(words: list[str], segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+    problem = gh_prefix_problem(segments, separators, "gh project item-list")
+    if problem:
+        return deny(problem)
+    if len(words) < 4 or words[3] != "1":
+        return deny("gh project item-list takes the project number 1 first")
+    problem, seen = gh_read_flags("gh project item-list", words[4:], {"--owner", "--format", "--limit"})
+    if problem:
+        return deny(problem)
+    if seen.get("--owner") != "mrturo-pf" or seen.get("--format") not in PROJECT_LIST_FORMATS:
+        return deny("gh project item-list requires --owner mrturo-pf and --format json")
+    if "--limit" in seen and not (re.fullmatch(r"[0-9]+", seen["--limit"]) and 1 <= int(seen["--limit"]) <= 200):
+        return deny("gh project item-list --limit must be a number from 1 to 200")
+    return ALLOW
+
+
+def check_gh_api(words: list[str], segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
+    """The one `gh api` read: the branch protection (required status checks) of a mrturo-pf repository's main."""
+    problem = gh_prefix_problem(segments, separators, "gh api")
+    if problem:
+        return deny(problem)
+    if len(words) != 3 or not API_PROTECTION.fullmatch(words[2]):
+        return deny("gh api takes only repos/mrturo-pf/<repository>/branches/main/protection[/required_status_checks], no flags")
+    return ALLOW
+
+
 def check_gh_issue(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
     words = segments[-1]
     verb = words[2] if len(words) > 2 else ""
+    if verb in ("view", "list"):
+        return check_gh_issue_read(verb, words, segments, separators)
     if verb not in ISSUE_VERBS:
         return deny(f"gh issue verb not allowed: {verb or '(none)'}")
     problem = gh_prefix_problem(segments, separators, f"gh issue {verb}")
@@ -528,6 +659,8 @@ def gh_project_problem(verb: str, args: list[str]) -> tuple[str | None, dict[str
 def check_gh_project(segments: list[list[str]], separators: list[str]) -> tuple[str, str | None]:
     words = segments[-1]
     verb = words[2] if len(words) > 2 else ""
+    if verb == "item-list":
+        return check_gh_project_list(words, segments, separators)
     if verb not in ("item-edit", "item-add"):
         return deny(f"gh project verb not allowed: {verb or '(none)'}")
     problem = gh_prefix_problem(segments, separators, f"gh project {verb}")
@@ -571,7 +704,7 @@ def check_gh(segments: list[list[str]], separators: list[str]) -> tuple[str, str
     return ("ask", f"pf-agt-git wants to open a pull request ({draft}) in {seen['--repo']}: head {seen['--head']}, base main; confirm the user commanded it")
 
 
-def evaluate(command: str, root: str, credential_problem: CredentialCheck) -> tuple[str, str | None]:
+def evaluate(command: str, root: str, credential_problem: CredentialCheck, permission_mode: object = None) -> tuple[str, str | None]:
     tokens = tokenize(command)
     if tokens is None:
         return PASS
@@ -603,6 +736,8 @@ def evaluate(command: str, root: str, credential_problem: CredentialCheck) -> tu
         return check_gh_issue(segments, separators)
     if segments[-1][:2] == ["gh", "project"]:
         return check_gh_project(segments, separators)
+    if segments[-1][:2] == ["gh", "api"]:
+        return check_gh_api(segments[-1], segments, separators)
     if len(segments) != 1 or separators:
         return deny("a git write must be the whole command line")
-    return check_git(segments[0], root, credential_problem)
+    return check_git(segments[0], root, credential_problem, permission_mode)
