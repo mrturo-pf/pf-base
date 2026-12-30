@@ -174,11 +174,19 @@ def test_cloud_wrapper_line_is_blocked_for_old_name_and_variants(monkeypatch, ag
     assert _payload(monkeypatch, line, agent) == 2, f"{agent} may not run the wrapper"
 
 
-@pytest.mark.parametrize("name", ["pf-agt-git", "pf-agt-cloud-operator", "pf-agt-cloud-auditor"])
+@pytest.mark.parametrize("name", sorted(p.stem for p in ROLES.glob("pf-agt-*.md")))
 def test_protected_role_paths_exist_and_are_guarded(name):
     relative = f".agents/roles/{name}.md"
     assert (ROOT / relative).is_file(), f"{relative} does not exist"
     assert hook_shell.GUARD_FILES.match(relative), f"{relative} is not matched by GUARD_FILES (fails open)"
+
+
+def test_every_role_body_is_a_guard_file():
+    # A role body is the live behavior of its agent (the adapter only says "read the role"), so no role may be left writable by pf-agt-coder.
+    roles = sorted(ROLES.glob("*.md"))
+    assert roles, "no role files found"
+    for role in roles:
+        assert hook_shell.GUARD_FILES.match(f".agents/roles/{role.name}"), f"{role.name} is not guarded"
 
 
 @pytest.mark.parametrize("name", ["pf-" + "git", "pf-" + "cloud-operator"])  # built, so the old-name search stays clean
