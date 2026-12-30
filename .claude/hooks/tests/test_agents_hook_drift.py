@@ -181,6 +181,16 @@ def test_protected_role_paths_exist_and_are_guarded(name):
     assert hook_shell.GUARD_FILES.match(relative), f"{relative} is not matched by GUARD_FILES (fails open)"
 
 
+def test_everything_under_agents_is_a_guard_file():
+    # Shared rules and triggers decide which reviewers run and what every agent reads at start: same reasoning as the role bodies.
+    files = sorted(p for p in (ROLES.parent).rglob("*") if p.is_file())
+    assert files, "no files under .agents"
+    for path in files:
+        rel = path.relative_to(ROLES.parent.parent).as_posix()
+        assert hook_shell.GUARD_FILES.match(rel), f"{rel} is not guarded"
+    assert hook_shell.GUARD_FILES.match(".agents/shared/a-file-added-later.md"), "a new file under .agents must be guarded"
+
+
 def test_every_role_body_is_a_guard_file():
     # A role body is the live behavior of its agent (the adapter only says "read the role"), so no role may be left writable by pf-agt-coder.
     roles = sorted(ROLES.glob("*.md"))
