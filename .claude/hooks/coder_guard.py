@@ -11,7 +11,7 @@ check proposed in docs/agents/scope-check-proposal.md.
 Edit/Write: the target, after resolving symlinks, must be inside the workspace
 (`CLAUDE_PROJECT_DIR`). `.claude/` and `improvements/records/` are editable (owner decision,
 2026-12-13) except the guard itself, defined in `hook_shell.GUARD_FILES`: `settings*.json`, every adapter in
-`agents/`, every module next to the hooks, the tests of the guards, the `pf-agt-git` role and `sync-agents.py`; file-writing
+`agents/`, every module next to the hooks, the tests of the guards, every role body in `.agents/roles/` (the adapters only say "read the role", so a role edit is live behavior) and `sync-agents.py`; file-writing
 commands may not name the folders that hold them (`GUARD_DIRS`). Paths inside any `.git` directory are blocked too.
 
 Bash is blocked when it contains any of:
@@ -84,7 +84,7 @@ except Exception as import_error:
 # Owner decision (2026-12-13): pf-agt-coder may edit `.claude/` and `improvements/records/`, except
 # the files that make this guard work (below). Nothing else is path-protected.
 PROTECTED: tuple[str, ...] = ()
-GUARD_MESSAGE = "the guard, its helpers, tests and settings, and pf-agt-coder.md are not editable by pf-agt-coder"
+GUARD_MESSAGE = "the guard, its helpers, tests and settings, and every role body in .agents/roles are not editable by pf-agt-coder"
 ANY_DATABASE_URL = re.compile(r"(?:^|[\s;&|])(?:export\s+)?[A-Z0-9_]*DATABASE_URL=")
 
 BLOCKED_COMMANDS = {
