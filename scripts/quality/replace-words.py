@@ -4,7 +4,8 @@ the whole pf ecosystem (this repo + modules/pf-db, pf-svc-reference, pf-svc-inco
 pf-svc-common, pf-sheets).
 
 Companion to scripts/quality/search-words.sh: reads replacement pairs from the same
-scripts/search-words.json config (key "replacements"), and reuses the same
+scripts/search-words.json config (key "replacements"; the ignored file lives at the
+scripts root, not next to this script), and reuses the same
 filtering concepts (exclude_files, exclude_dirs, ignore_matches, and the
 "respect each MODULE's own .gitignore, never the root repo's" rule -- see
 search-words.sh's header comment for the full rationale on that).
@@ -54,7 +55,8 @@ Safety:
     already has uncommitted changes -- pass --force to override. This
     keeps this tool's diff isolated and easy to review/revert.
   - Never commits anything, ever. That's a separate, explicit step.
-  - Skips binary files.
+  - Skips binary files and symbolic links (a link is never read or written through).
+  - Preserves line endings byte for byte (CRLF stays CRLF); only LF breaks a line.
 
 Usage:
     scripts/quality/replace-words.py                          # dry-run, from JSON
@@ -65,8 +67,9 @@ Usage:
     scripts/quality/replace-words.py --ignore-match some-term
     scripts/quality/replace-words.py --apply --force           # skip dirty-repo check
 
-Config (search-words.json, next to this script, gitignored -- see
-search-words.jsonc.example for the committed template):
+Config (scripts/search-words.json, gitignored; scripts/quality/search-words.jsonc.example
+is the committed template. The template starts with // comment lines, which the loader
+(plain json.loads) does not accept, so remove them when copying it to search-words.json):
     {
       "replacements": [{"from": "current", "to": "corporative"}],
       "exclude_files": [".env"],
@@ -175,6 +178,8 @@ def iter_target_files(exclude_dirs: set[str], exclude_files: set[str]):
             if any(fnmatch.fnmatch(name, pat) for pat in exclude_files):
                 continue
             path = Path(dirpath) / name
+            if path.is_symlink():  # never read or write through a link (it can point outside the root)
+                continue
             if is_binary(path):
                 continue
             yield path
@@ -202,7 +207,7 @@ def build_variants(pairs: list[tuple[str, str]]):
 
 def process_line(line: str, regex, variants: dict, ignore_matches: list[str],
                   protect_patterns: list[re.Pattern]):
-    if any(pat.search(line) for pat in protect_patterns):
+    if any(pat.search(line.rstrip("\r\n")) for pat in protect_patterns):  # "$" must also work on CRLF lines
         return line, [], [], True, []
     lower_line = line.lower()
     if any(pat.lower() in lower_line for pat in ignore_matches):
@@ -231,11 +236,16 @@ def process_line(line: str, regex, variants: dict, ignore_matches: list[str],
 
 def process_file(path: Path, regex, variants: dict, ignore_matches: list[str],
                   protect_patterns: list[re.Pattern]):
+    if path.is_symlink():
+        return None
     try:
-        text = path.read_text(encoding="utf-8")
+        # newline="" keeps CRLF byte for byte (Path.read_text has no newline argument before 3.13).
+        with path.open(encoding="utf-8", newline="") as fh:
+            text = fh.read()
     except (UnicodeDecodeError, OSError):
         return None
-    lines = text.splitlines(keepends=True)
+    # Split only on "\n" (str.splitlines also cuts on \x0b, \x0c, \x1c-\x1e, \x85, \u2028, \u2029).
+    lines = re.findall(r"[^\n]*\n|[^\n]+", text)
     changes = []        # (line_no, old_line, new_line)
     ambiguous = []       # (line_no, matched_text)
     protected = []       # (line_no, line_content)
@@ -389,7 +399,8 @@ def main() -> int:
     for path, result in file_results.items():
         if result["new_text"] is None:
             continue
-        path.write_text(result["new_text"], encoding="utf-8")
+        with path.open("w", encoding="utf-8", newline="") as fh:
+            fh.write(result["new_text"])
         written += 1
 
     print(f"\nApplied: wrote {written} file(s).")
