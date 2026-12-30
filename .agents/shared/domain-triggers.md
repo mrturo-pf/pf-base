@@ -7,9 +7,11 @@ runs the agent, at any change level. A change that matches nothing and is trivia
 [change-levels.md](change-levels.md) skips it.
 
 The agent compares a change with the financial rules registry. Its default location is
-`modules/pf-svc-income/docs/financial-rules.md`. That file does **not exist yet**: the owner
-creates it (improvement IMP-051, proposed), and until then the agent reports every rule it
-touches as unverified. This file is the only place to change the path if the owner names
+`modules/pf-svc-income/docs/financial-rules.md`. That file exists as an empty template (entries
+with locations only; every value reads "TO BE FILLED BY THE OWNER"): the owner fills it
+(improvement IMP-051, a reserved id not yet registered, is the proposed home for that work),
+and until an entry is filled the agent reports every rule it touches as unverified, and a
+rule absent from the registry cannot be verified. This file is the only place to change the path if the owner names
 the registry differently.
 
 | Group | A changed path matches when it is... |
