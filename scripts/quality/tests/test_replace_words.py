@@ -99,14 +99,34 @@ class TestReplacement(ReplaceWordsCase):
             self.assertIn("0 replacement(s) across 0 file(s)", r.stdout)
         self.assertEqual(snapshot(self.root), before)  # content and mtime equal
 
-    # Known defect (audit 2026-12-30): the script reads with universal newlines and writes
-    # LF, so a rewritten CRLF file loses its line endings. Remove the decorator when fixed.
-    @unittest.expectedFailure
     def test_crlf_and_missing_trailing_newline_preserved(self):
         self.put("a.txt", f"{FROM}\r\nlast {FROM}")
         self.commit()
         self.rep("--apply", *PAIR)
         self.assertEqual((self.root / "a.txt").read_bytes(), f"{TO}\r\nlast {TO}".encode())
+
+    def test_mixed_line_endings_preserved_byte_for_byte(self):
+        self.put("a.txt", f"{FROM}\nkeep\r\n{FROM}\r\nend {FROM}\n")
+        self.commit()
+        self.rep("--apply", *PAIR)
+        self.assertEqual((self.root / "a.txt").read_bytes(), f"{TO}\nkeep\r\n{TO}\r\nend {TO}\n".encode())
+
+    def test_lines_are_split_only_on_lf(self):
+        # \x0b, \x0c and \u2028 are line breaks for str.splitlines but not for the file.
+        content = f"ok\nx\x0b{FROM}\x0cy\u2028z\nend\n"
+        self.put("a.txt", content)
+        self.commit()
+        r = self.rep(*PAIR)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("1 replacement(s) across 1 file(s)", r.stdout)
+        self.assertIn("\n  2: ", r.stdout)
+        for other in (1, 3, 4, 5):
+            self.assertNotIn(f"\n  {other}: ", r.stdout)
+        r = self.rep("--apply", *PAIR)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("1 replacement(s) across 1 file(s)", r.stdout)
+        self.assertIn("\n  2: ", r.stdout)
+        self.assertEqual(self.text("a.txt"), content.replace(FROM, TO))
 
 
 class TestCasing(ReplaceWordsCase):
@@ -204,6 +224,19 @@ class TestLineFilters(ReplaceWordsCase):
         self.assertIn("PROTECTED LINE", r.stdout)
         self.assertIn("1 line(s) skipped by protect_lines", r.stdout)
 
+    def test_protect_lines_dollar_anchor_works_on_crlf_lines(self):
+        # \S+ stops at the \r, so "$" only matches when the pattern sees the line without its CRLF.
+        self.config(protect_lines=[r"^registry=\S+$"])
+        self.put(".npmrc", f"registry=https://{FROM}.example.invalid\r\n# about {FROM}\r\n")
+        self.commit()
+        r = self.rep("--apply", *PAIR)
+        self.assertEqual(
+            (self.root / ".npmrc").read_bytes(),
+            f"registry=https://{FROM}.example.invalid\r\n# about {TO}\r\n".encode(),
+        )
+        self.assertIn("1 line(s) skipped by protect_lines", r.stdout)
+        self.assertIn("1 replacement(s) across 1 file(s)", r.stdout)
+
     def test_exclude_file_and_dir_flags_and_structural_dirs(self):
         for rel in ("skip.csv", "vendor/x.txt", "logs/x.txt", "ok.txt"):
             self.put(rel, f"{FROM}\n")
@@ -271,16 +304,17 @@ class TestFileKinds(ReplaceWordsCase):
         self.rep("--apply", *PAIR)
         self.assertEqual(self.text("u.txt"), f"caf\u00e9 {TO} \u00f1\n")
 
-    # Known defect (audit 2026-12-30): a tracked symlink to a FILE outside the root is read and
-    # written through, so the outside file is modified. Remove the decorator when fixed.
-    @unittest.expectedFailure
     def test_symlinked_file_is_not_written_through_outside_root(self):
         target = self.outside / "target.txt"
         target.write_text(f"{FROM}\n", encoding="utf-8")
-        (self.root / "link.txt").symlink_to(target)
+        link = self.root / "link.txt"
+        link.symlink_to(target)
         self.put("a.txt", f"{FROM}\n")
         self.commit()
-        self.rep("--apply", *PAIR)
+        r = self.rep("--apply", *PAIR)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), target.resolve())
         self.assertEqual(target.read_text(), f"{FROM}\n")
         self.assertEqual(self.text("a.txt"), f"{TO}\n")
 
