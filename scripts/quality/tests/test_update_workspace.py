@@ -103,6 +103,84 @@ class TestUrlSanitizing(WorkspaceCase):
                 self.assertNotIn(TOKEN, index_text)
                 self.assertNotIn(USER, index_text)
 
+    def assert_clean(self, secrets, got):
+        index_text = (self.modules / "INDEX.json").read_text(encoding="utf-8")
+        for secret in secrets:
+            self.assertNotIn(secret, got)
+            self.assertNotIn(secret, index_text)
+
+    def test_token_in_query_only_is_dropped(self):
+        got = self.url_of(f"https://host.example.invalid/org/r.git?access_token={TOKEN}")
+        self.assertEqual(got, "https://host.example.invalid/org/r.git")
+        self.assert_clean([TOKEN, "access_token"], got)
+
+    def test_token_in_fragment_only_is_dropped(self):
+        got = self.url_of(f"https://host.example.invalid/org/r.git#{TOKEN}")
+        self.assertEqual(got, "https://host.example.invalid/org/r.git")
+        self.assert_clean([TOKEN], got)
+
+    def test_query_and_fragment_dropped_with_userinfo(self):
+        got = self.url_of(f"https://{USER}:{TOKEN}@host.example.invalid/org/r.git?token={TOKEN}#{TOKEN}")
+        self.assertEqual(got, "https://[REDACTED]@host.example.invalid/org/r.git")
+        self.assert_clean([USER, TOKEN], got)
+
+    def test_plain_https_url_loses_its_query(self):
+        # intended behavior: the stored URL never keeps a query, credentials or not
+        self.assertEqual(
+            self.url_of("https://host.example.invalid/org/r.git?ref=main"),
+            "https://host.example.invalid/org/r.git",
+        )
+
+    def test_password_with_hash_or_question_mark_is_fully_redacted(self):
+        for password in ("fake#pass?word", "fake?pass#word"):
+            with self.subTest(password=password):
+                self.setUp()
+                got = self.url_of(f"https://{USER}:{password}@host.example.invalid/org/r.git")
+                self.assertEqual(got, "https://[REDACTED]@host.example.invalid/org/r.git")
+                self.assert_clean([USER, password, "pass", "word"], got)
+
+    def test_empty_userinfo_is_redacted(self):
+        self.assertEqual(
+            self.url_of("https://@host.example.invalid/org/r.git"),
+            "https://[REDACTED]@host.example.invalid/org/r.git",
+        )
+
+    def test_invalid_port_does_not_crash_and_other_modules_survive(self):
+        for raw in (
+            f"https://{USER}:{TOKEN}@host.example.invalid:abc/org/r.git",
+            "https://host.example.invalid:abc/org/r.git",
+        ):
+            with self.subTest(raw=raw):
+                self.setUp()
+                self.repo("healthy", {"a.py": "x = 1\n"})
+                bad = self.repo("bad")
+                s.git(bad, "remote", "add", "origin", raw)
+                r = self.run_script()
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                index_text = (self.modules / "INDEX.json").read_text(encoding="utf-8")
+                entries = {e["name"]: e for e in json.loads(index_text)}
+                self.assertEqual(set(entries), {"bad", "healthy"})
+                self.assertEqual(entries["bad"]["url"], "[INVALID URL]")
+                for secret in (USER, TOKEN):
+                    for text in (r.stdout, r.stderr, index_text):
+                        self.assertNotIn(secret, text)
+
+    def test_slash_inside_password_fails_closed(self):
+        for raw in (
+            f"https://{USER}:1/{TOKEN}@host.example.invalid/org/r.git",
+            f"https://abc/{TOKEN}@host.example.invalid/org/r.git",
+        ):
+            with self.subTest(raw=raw):
+                self.setUp()
+                got = self.url_of(raw)
+                self.assertEqual(got, "[INVALID URL]")
+                self.assert_clean([USER, TOKEN], got)
+
+    def test_ipv6_host_never_leaks_the_secret_or_crashes(self):
+        got = self.url_of(f"https://{USER}:{TOKEN}@[2001:db8::1]:8443/org/r.git?t={TOKEN}")
+        self.assert_clean([USER, TOKEN], got)
+        self.assertEqual(got, "https://[REDACTED]@[2001:db8::1]:8443/org/r.git")
+
     def test_urls_without_credentials_are_kept_verbatim(self):
         for raw in (
             "https://host.example.invalid/org/r.git",
@@ -160,6 +238,16 @@ class TestInference(WorkspaceCase):
         self.assertEqual(e["ci"], ["GitLab CI", "Jenkins"])
         self.assertEqual(e["buildSystems"], ["Cargo", "Docker", "Go Modules", "pnpm", "Yarn"])
         self.assertEqual(e["technologies"], ["Docker", "Go", "Rust", "TypeScript"])
+
+    def test_kitt_file_in_root_or_workflows_is_detected(self):
+        self.repo("root-kitt", {"kitt-ci.yml": "x: 1\n"})
+        self.repo("wf-kitt", {".github/workflows/kitt-build.yaml": "x: 1\n"})
+        self.assertEqual(self.entry("root-kitt")["ci"], ["Kitt"])
+        self.assertEqual(self.entry("wf-kitt")["ci"], ["GitHub Actions", "Kitt"])
+
+    def test_kitt_file_in_subfolder_is_not_detected(self):
+        self.repo("m", {"ci/kitt-ci.yml": "x: 1\n", "docs/kitt-x.yaml": "x: 1\n"})
+        self.assertEqual(self.entry("m")["ci"], [])
 
     def test_package_json_without_react_is_not_react(self):
         self.repo("m", {"package.json": '{"name": "x"}'})
