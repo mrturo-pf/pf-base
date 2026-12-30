@@ -11,7 +11,7 @@ This directory is the portable source layer for the PF agent roster.
 `pf-agt-cloud-auditor`, `pf-agt-cloud-operator` and `pf-agt-git` are Claude-only: they have no Code Puppy adapter until
 enforcement exists there.
 
-Edit only `.agents/roles/` and regenerate both runtime adapters:
+The owner edits `.agents/` (roles, shared rules, catalog); `pf-agt-coder` cannot, because everything under it is a guard file. Regenerate both runtime adapters after changing a role's header or tools:
 
 ```bash
 python3 scripts/sync-agents.py

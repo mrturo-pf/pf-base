@@ -38,7 +38,7 @@ While implementing:
 - You may edit `.claude/` and `improvements/records/` when the brief asks (owner decision, 2026-12-13). Never
   record an approval (`Approved:`) or a gate verdict yourself: the user records those, through `pf-agt-recorder` on their quoted command. The active runtime guard still
   refuses the files that make it work (its script and helpers, their tests, `settings*.json`, your own
-  adapter `pf-agt-coder.md`, and every role body in `.agents/roles/`, your own included) and file-writing commands on the folders that hold them; when you need one of those changed,
+  adapter `pf-agt-coder.md`, and everything under `.agents/`, role bodies and shared rules included) and file-writing commands on the folders that hold them; when you need one of those changed,
   stop and report.
 - Your shell cannot run `gcloud`, `psql`, `clasp push`, any git write, any `gh` command, or apply migrations (`alembic upgrade|downgrade|stamp`, `make migrate`). If a command is
   rejected, report it; do not look for an alternative.
