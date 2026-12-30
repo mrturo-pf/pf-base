@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 
 LANGUAGE_EXTENSIONS: dict[str, str] = {
@@ -170,13 +170,21 @@ def repository_url(repository: Path) -> str | None:
     url = git_output(repository, "config", "--get", "remote.origin.url")
     if not url:
         return None
-    parsed = urlsplit(url)
-    if parsed.username or parsed.password:
-        hostname = parsed.hostname or ""
-        if parsed.port:
-            hostname += f":{parsed.port}"
-        return urlunsplit((parsed.scheme, f"[REDACTED]@{hostname}", parsed.path, parsed.query, parsed.fragment))
-    return url
+    if "://" not in url:
+        return url  # scp-like and local paths are kept verbatim
+    scheme, _, rest = url.partition("://")
+    # Split the raw text: the last '@' before the first '/' ends the userinfo, even if a password holds '#' or '?'.
+    authority, slash, path = rest.partition("/")
+    _, at, hostport = authority.rpartition("@")
+    hostport = hostport.split("?")[0].split("#")[0]
+    path = slash + path.split("?")[0].split("#")[0]
+    if "@" in path:  # a raw "/" inside a password put the secret tail in the path: fail closed
+        return "[INVALID URL]"
+    try:
+        urlsplit(f"{scheme}://{hostport}").port  # raises ValueError for an invalid port
+    except ValueError:
+        return "[INVALID URL]"
+    return f"{scheme}://{'[REDACTED]@' if at else ''}{hostport}{path}"
 
 
 def repository_git_metadata(repository: Path) -> dict[str, Any]:
@@ -212,6 +220,11 @@ def repository_metadata(root: Path, repository: Path) -> dict[str, Any]:
         for marker, provider in CI_MARKERS
         if (repository / marker).exists()
         or any(file.relative_to(repository).as_posix().startswith(f"{marker}/") for file in files)
+        or any(
+            fnmatch.fnmatch(file.name, marker)
+            for file in files
+            if file.parent in (repository, repository / ".github" / "workflows")
+        )
     }
     documentation = {file.name for file in files if file.name in DOCUMENTATION_FILES}
     build_systems = {
