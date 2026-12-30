@@ -33,11 +33,11 @@ LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 # `coder_guard.py` and `git_guard.py` read one definition and cannot drift apart.
 GUARD_FILES = re.compile(
     r"^(?:\.claude/(?:settings[^/]*\.json|agents/.+|hooks/.+)"
-    r"|\.agents/roles/pf-agt-(?:git|cloud-operator|cloud-auditor|recorder)\.md|scripts/sync-agents\.py)\Z",
+    r"|\.agents/roles/[^/]+\.md|scripts/sync-agents\.py)\Z",
     re.S,
 )
 # Directories that contain those files: a file-writing command on one could delete or replace them.
-GUARD_DIRS = {".claude", ".claude/agents", ".claude/hooks", ".claude/hooks/tests", ".agents/roles", "scripts"}
+GUARD_DIRS = {".claude", ".claude/agents", ".claude/hooks", ".claude/hooks/tests", ".agents", ".agents/roles", "scripts"}
 
 # Values that do not name a command: the options a wrapper skips before its command.
 WRAPPER_VALUE_OPTIONS = {
