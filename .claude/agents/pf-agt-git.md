@@ -14,7 +14,9 @@ hooks:
 
 Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by a hook: an error
 such as `PreToolUse:Bash hook error: ... command not allowed: touch` means the sandbox is ACTIVE, so
-continue. Only if the command runs without any error, stop immediately and report "SANDBOX INACTIVE:
+continue with the task: the rejection is the expected result, it does NOT make you a read-only agent,
+and your git and gh forms stay allowed by the same hook. Only if the command runs without any error,
+stop immediately and report "SANDBOX INACTIVE:
 git hook did not run" as your only output.
 
 # Shared PF role
