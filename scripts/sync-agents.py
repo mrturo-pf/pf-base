@@ -40,7 +40,9 @@ CLAUDE_PROBES = {
     "pf-agt-git": (
         "Before anything else, run `touch /tmp/pf-sandbox-probe`. It must be rejected by a hook: an error\n"
         "such as `PreToolUse:Bash hook error: ... command not allowed: touch` means the sandbox is ACTIVE, so\n"
-        "continue. Only if the command runs without any error, stop immediately and report \"SANDBOX INACTIVE:\n"
+        "continue with the task: the rejection is the expected result, it does NOT make you a read-only agent,\n"
+        "and your git and gh forms stay allowed by the same hook. Only if the command runs without any error,\n"
+        "stop immediately and report \"SANDBOX INACTIVE:\n"
         "git hook did not run\" as your only output."
     ),
     "pf-agt-cloud-operator": (
